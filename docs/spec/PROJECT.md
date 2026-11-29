@@ -568,7 +568,7 @@ administration keep their own sections.
 | 1.3 | Proforma invoice — "PIs are of different types" | Proforma invoices (PI); a PI is the factory quote plus MASDAR's margin and costs (S6) | Built: each PI has a type from the list `pi_type` (EXW, FOB, CIF) and the place it names; it is issued with one and keeps it (trigger); the PI prints "TERMS: FOB Ningbo" |
 | 1.4 | Order contract | Order contracts (OC): the order with the factory and its bilingual contract (S6) | Built |
 | 1.5 | Goods received note — on the phone | Goods received (GRN); the screens work in a phone's browser | Built; S6: on computer, Android and iOS — an installable web app (Q-S5) |
-| 1.6 | Container list planning — what to load, a list to export | Container follow-up: what is loaded and how full | Partly: a planned list before loading is to build |
+| 1.6 | Container list planning — what to load, a list to export | Each container's loading plan: cartons per line of the order contracts booked on its shipment, how full it will be (CBM, KG), the planned list printed, and planned against loaded | Built |
 | 1.7 | Warehouse — load from the factory or from preset warehouses | Each order contract says where it loads: at the factory or from a warehouse on the list `warehouse` (Lists & options, empty until Q-S6); goods received suggest those warehouses; goods in the warehouse (received, not loaded) | Built; the warehouses themselves wait for Q-S6 |
 | 1.8 | Container packing list — updated on the phone, exported | Container follow-up: the packing list | Built |
 | 1.9 | Container commercial invoice — percentage model and sales model | Container follow-up: the commercial invoice, sales model | Partly: the percentage model is to build (Q-S3) |

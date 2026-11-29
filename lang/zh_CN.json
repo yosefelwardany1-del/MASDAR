@@ -2796,5 +2796,17 @@
     "Loads from": "装柜地点",
     "Not decided yet": "尚未决定",
     "Straight into the container at the factory, or first to one of MASDAR's warehouses (the list is on Lists & options).": "在工厂直接装柜，或先送到 MASDAR 的某个仓库（仓库列表在“列表与选项”中）。",
-    "Warehouses": "仓库"
+    "Warehouses": "仓库",
+    "At most :cartons cartons: that is all the order contract has.": "最多 :cartons 箱：这是该订货合同的全部数量。",
+    "Enter a number of cartons.": "请输入箱数。",
+    "In other containers": "在其他集装箱",
+    "Leave a line empty to keep it out of this container. The plan changes nothing loaded: loading is recorded below.": "留空即不将该行计划装入此柜。计划不改变已装柜的内容：实际装柜在下方登记。",
+    "Loaded here": "已装入本柜",
+    "Loading plan": "装柜计划",
+    "Plan saved.": "计划已保存。",
+    "Planned here": "计划装入本柜",
+    "Planned: :cartons cartons, :cbm CBM, :kg KG": "计划：:cartons 箱，:cbm 立方米，:kg 公斤",
+    "Print the plan": "打印计划",
+    "Save the plan": "保存计划",
+    "This line is not on an order contract booked on this shipment.": "该行不属于此批货运所订舱的订货合同。"
 }

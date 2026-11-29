@@ -2796,5 +2796,17 @@
     "Loads from": "يُحمَّل من",
     "Not decided yet": "لم يُحدَّد بعد",
     "Straight into the container at the factory, or first to one of MASDAR's warehouses (the list is on Lists & options).": "مباشرة إلى الحاوية في المصنع، أو أولاً إلى أحد مستودعات مصدر (القائمة في القوائم والخيارات).",
-    "Warehouses": "المستودعات"
+    "Warehouses": "المستودعات",
+    "At most :cartons cartons: that is all the order contract has.": "بحد أقصى :cartons كرتونة: هذا كل ما في عقد الطلب.",
+    "Enter a number of cartons.": "أدخل عدد الكراتين.",
+    "In other containers": "في حاويات أخرى",
+    "Leave a line empty to keep it out of this container. The plan changes nothing loaded: loading is recorded below.": "اترك البند فارغاً لإبقائه خارج هذه الحاوية. الخطة لا تغيّر شيئاً مما حُمِّل: التحميل يُسجَّل أدناه.",
+    "Loaded here": "حُمِّل هنا",
+    "Loading plan": "خطة التحميل",
+    "Plan saved.": "حُفظت الخطة.",
+    "Planned here": "المخطط هنا",
+    "Planned: :cartons cartons, :cbm CBM, :kg KG": "المخطط: :cartons كرتونة، :cbm متر مكعب، :kg كغ",
+    "Print the plan": "اطبع الخطة",
+    "Save the plan": "احفظ الخطة",
+    "This line is not on an order contract booked on this shipment.": "هذا البند ليس في عقد طلب محجوز على هذه الشحنة."
 }

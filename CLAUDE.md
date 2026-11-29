@@ -165,7 +165,7 @@ tables through one service; the others only read them or call that service.
 | Quotations | `quotations.*` (incl. `.print`, `.convert` into a draft PI) | `Quotations\QuotationService` |
 | Proforma invoices (PI) | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Proforma invoices (PI)" | `ProformaInvoices\ProformaInvoiceService` |
 | Order follow-up — the order contracts (OC) | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual order contract), `goods-receipts.*`; menu "Order contracts" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
-| Container follow-up | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService}` |
+| Containers | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client, `.plan.*` the loading plan), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService,ContainerPlanService}`; `ContainerPlanQueries` (read-only) |
 | Money | `payments.*`, `money-accounts.*`, `fx-rates.*` | `Finance\{PaymentService,MoneyAccountService,FxRateService}` |
 | Accounting | `accounting.*` (chart, rules, periods, journal, the posting queue), `finance-reports.*` | `Accounting\{PostingService,ChartOfAccountsService,PeriodService}` |
 | Lists & options, home, alerts | `configuration.*`, `dashboard`, `masdar:daily-alerts` | `Configuration\*`, `Dashboard\AttentionQueries` (read-only) |
