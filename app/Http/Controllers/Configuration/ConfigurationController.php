@@ -81,6 +81,8 @@ class ConfigurationController extends Controller
             // The documents around the PI: quotations, the purchase contract, the commercial invoice.
             'quotation_valid_days' => 'sometimes|required|integer|min:1|max:365',
             'default_incoterm' => 'sometimes|required|string|max:60',
+            // The 2026-11-23 meeting: MASDAR's margin on a factory quote; empty until MASDAR gives one.
+            'default_margin_percent' => 'sometimes|nullable|numeric|decimal:0,2|min:0|max:1000',
             'invoice_bank_details' => 'sometimes|nullable|string|max:2000',
             'purchase_contract_terms' => 'sometimes|nullable|string|max:10000',
             // Profit and ageing (spec §5.8): how a shared container's costs split (Q-C3), the age buckets.
@@ -97,7 +99,7 @@ class ConfigurationController extends Controller
             }
             $data['ageing_buckets'] = implode(',', $days);
         }
-        foreach (['si_employee_percent', 'si_employer_percent', 'hf_employee_percent', 'hf_employer_percent', 'si_base_min', 'si_base_max'] as $optional) {
+        foreach (['si_employee_percent', 'si_employer_percent', 'hf_employee_percent', 'hf_employer_percent', 'si_base_min', 'si_base_max', 'default_margin_percent'] as $optional) {
             if (array_key_exists($optional, $data) && ($data[$optional] === null || $data[$optional] === '')) {
                 $data[$optional] = null;
             }

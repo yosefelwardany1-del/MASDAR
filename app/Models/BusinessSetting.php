@@ -97,6 +97,7 @@ class BusinessSetting extends Model
             'payments_approved_by_another' => 'boolean',
             'part_cartons_allowed' => 'boolean',
             'financial_year_start_month' => 'integer',
+            'default_margin_percent' => 'decimal:2',
             'hr_document_warning_days' => 'integer',
             'crm_quiet_days' => 'integer',
             'quotation_valid_days' => 'integer',

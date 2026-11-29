@@ -43,6 +43,12 @@ class SourcingRequest extends Model
         return $this->belongsTo(Party::class, 'client_id');
     }
 
+    /** The PI line the chosen quote became (the 2026-11-23 meeting: FQ → PI). */
+    public function piLine(): BelongsTo
+    {
+        return $this->belongsTo(PiLine::class);
+    }
+
     public function quotationLine(): BelongsTo
     {
         return $this->belongsTo(QuotationLine::class);

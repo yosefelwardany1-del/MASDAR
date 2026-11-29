@@ -564,7 +564,7 @@ administration keep their own sections.
 |---|---|---|---|
 | 0 | Dashboard — overview, KPIs, alerts, performance | Home (alerts) and Analysis | Built; KPI tiles on Home may be added |
 | 1.1 | Request for quote — images and quantities from the customer, in chat groups or as an RFQ | Factory quotes: a request with its quantities and photos; the AI draft reads a pasted message | Partly: nothing is taken from chat groups (Q-S4) |
-| 1.2 | Factory quote | Factory quotes: the factories' quotes compared, one chosen | Built |
+| 1.2 | Factory quote | Factory quotes: the factories' quotes compared, one chosen, and put on a PI with MASDAR's margin and costs (S6) | Built |
 | 1.3 | Proforma invoice — "PIs are of different types" | Proforma invoices (PI); a PI is the factory quote plus MASDAR's margin and costs (S6) | Built: each PI has a type from the list `pi_type` (EXW, FOB, CIF) and the place it names; it is issued with one and keeps it (trigger); the PI prints "TERMS: FOB Ningbo" |
 | 1.4 | Order contract | Order contracts (OC): the order with the factory and its bilingual contract (S6) | Built |
 | 1.5 | Goods received note — on the phone | Goods received (GRN); the screens work in a phone's browser | Built; S6: on computer, Android and iOS — an installable web app (Q-S5) |
@@ -807,3 +807,4 @@ Decisions settled during the build from this spec (marked `INFERRED`) or with th
 | 2026-11-29 | DECIDED | S5 is what MASDAR last agreed: where the 2026-11-23 meeting (S6) differs — it put clients, suppliers and shipping agents before operations — S5 wins. S6 is used only where S5 is silent. |
 | 2026-11-29 | DECIDED | The screens use S5's names: Proforma invoices (PI), not sales orders (S6 asked the same); Order contracts (OC) for the orders with factories and their printed contract ("ORDER CONTRACT 订货合同"); Goods received (GRN); Containers; Shipping agents. "Clients" stays until MASDAR asks for S5's "Customers". |
 | 2026-11-29 | DECIDED | A PI has a type: EXW, FOB or CIF (S6). Finance (S5 section 3) is not extended until MASDAR's finance department has spoken (S6). |
+| 2026-11-29 | DECIDED | A chosen factory quote goes straight onto a PI line (S6: the PI is the FQ with MASDAR's margin and costs): price = the factory's price in the PI's currency at the latest rate × (1 + margin %) + other costs per unit. The margin is typed, or proposed from a business default that stays empty until MASDAR gives one; the factory and its price stay on the line, never printed. The quotation step stays until Q-S8. |

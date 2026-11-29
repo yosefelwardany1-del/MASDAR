@@ -164,6 +164,12 @@
                         <input id="default_incoterm" name="default_incoterm" dir="ltr" class="form-control @error('default_incoterm') is-invalid @enderror" value="{{ old('default_incoterm', $setting->default_incoterm) }}" placeholder="FOB">
                         @error('default_incoterm')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    <div class="col-md-6 col-lg-3">
+                        <label class="form-label" for="default_margin_percent">{{ __('MASDAR\'s margin on a factory quote (%)') }}</label>
+                        <input id="default_margin_percent" name="default_margin_percent" inputmode="decimal" dir="ltr" class="form-control app-num @error('default_margin_percent') is-invalid @enderror" value="{{ old('default_margin_percent', $setting->default_margin_percent !== null ? rtrim(rtrim((string) $setting->default_margin_percent, '0'), '.') : '') }}" aria-describedby="default_margin_percent-help">
+                        @error('default_margin_percent')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div class="form-text" id="default_margin_percent-help">{{ __('Proposed when a factory quote becomes a PI line; empty: typed each time.') }}</div>
+                    </div>
                     <div class="col-lg-6">
                         <label class="form-label" for="invoice_bank_details">{{ __('Bank details on the commercial invoice') }}</label>
                         <textarea id="invoice_bank_details" name="invoice_bank_details" rows="3" dir="ltr" class="form-control @error('invoice_bank_details') is-invalid @enderror" placeholder="{{ __('Bank, account name, account number, SWIFT') }}">{{ old('invoice_bank_details', $setting->invoice_bank_details) }}</textarea>

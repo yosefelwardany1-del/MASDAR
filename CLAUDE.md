@@ -231,7 +231,9 @@ renders through its own print action, so the print page's checks decide who sees
 must stay self-contained (inline CSS) for that.
 
 Factory quotes: `Sourcing\SourcingService` (sourcing_requests, supplier_quotes; a chosen quote goes
-onto a quotation through `QuotationService::addLine`). Analysis: `Reports\AnalyticsQueries`
+onto a quotation through `QuotationService::addLine`, or onto a PI through `toPi` →
+`ProformaInvoiceService::addLine`, priced by `Sourcing\PiPricing`: factory price × rate × (1 + margin) +
+other costs; `sourcing_requests.pi_line_id`, one destination only). Analysis: `Reports\AnalyticsQueries`
 (read-only), charts in `resources/views/analytics/_bars` and `_columns`, styles in
 `resources/css/screens/analytics.css`.
 
