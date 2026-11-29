@@ -2808,5 +2808,13 @@
     "Planned: :cartons cartons, :cbm CBM, :kg KG": "计划：:cartons 箱，:cbm 立方米，:kg 公斤",
     "Print the plan": "打印计划",
     "Save the plan": "保存计划",
-    "This line is not on an order contract booked on this shipment.": "该行不属于此批货运所订舱的订货合同。"
+    "This line is not on an order contract booked on this shipment.": "该行不属于此批货运所订舱的订货合同。",
+    ":percent% less than the same days of last month": "比上月同期少 :percent%",
+    ":percent% more than the same days of last month": "比上月同期多 :percent%",
+    "Business performance": "经营业绩",
+    "Confirmed this financial year": "本财年已确认",
+    "Nothing confirmed in the same days of last month.": "上月同期没有已确认的形式发票。",
+    "Received from clients this month": "本月客户来款",
+    "Since :date": "自 :date 起",
+    "{0} Confirmed this month|{1} Confirmed this month: one PI|[2,*] Confirmed this month: :count PIs": "{0} 本月已确认|{1} 本月已确认：1 张形式发票|[2,*] 本月已确认：:count 张形式发票"
 }

@@ -2808,5 +2808,13 @@
     "Planned: :cartons cartons, :cbm CBM, :kg KG": "المخطط: :cartons كرتونة، :cbm متر مكعب، :kg كغ",
     "Print the plan": "اطبع الخطة",
     "Save the plan": "احفظ الخطة",
-    "This line is not on an order contract booked on this shipment.": "هذا البند ليس في عقد طلب محجوز على هذه الشحنة."
+    "This line is not on an order contract booked on this shipment.": "هذا البند ليس في عقد طلب محجوز على هذه الشحنة.",
+    ":percent% less than the same days of last month": ":percent% أقل من الأيام نفسها في الشهر الماضي",
+    ":percent% more than the same days of last month": ":percent% أكثر من الأيام نفسها في الشهر الماضي",
+    "Business performance": "أداء الأعمال",
+    "Confirmed this financial year": "المؤكد في هذه السنة المالية",
+    "Nothing confirmed in the same days of last month.": "لم يُؤكَّد شيء في الأيام نفسها من الشهر الماضي.",
+    "Received from clients this month": "المستلم من العملاء هذا الشهر",
+    "Since :date": "منذ :date",
+    "{0} Confirmed this month|{1} Confirmed this month: one PI|[2,*] Confirmed this month: :count PIs": "{0} المؤكد هذا الشهر|{1} المؤكد هذا الشهر: فاتورة مبدئية واحدة|[2,10] المؤكد هذا الشهر: :count فواتير مبدئية|[11,*] المؤكد هذا الشهر: :count فاتورة مبدئية"
 }
