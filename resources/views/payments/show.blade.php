@@ -38,7 +38,7 @@
         $details[__('Proforma invoice')] = $link('proforma-invoices.show', $payment->proformaInvoice, $payment->proformaInvoice->reference());
     }
     if ($payment->supplierOrder) {
-        $details[__('Supplier order')] = $link('supplier-orders.show', $payment->supplierOrder, $payment->supplierOrder->number);
+        $details[__('Order contract')] = $link('supplier-orders.show', $payment->supplierOrder, $payment->supplierOrder->number);
     }
     if ($payment->container) {
         $containerLabel = ($payment->container->container_no ?: '#'.$payment->container->id).($payment->container->shipment ? ' · '.$payment->container->shipment->number : '');

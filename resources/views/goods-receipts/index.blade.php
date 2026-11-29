@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('Goods receipt & inspection'))
+@section('title', __('Goods received (GRN)'))
 
 @use('App\Services\SupplierOrders\Quantity')
 
@@ -17,14 +17,14 @@
     $recentCols = $canRecord ? 11 : 10;
 @endphp
 
-<x-page-header :title="__('Goods receipt & inspection')" :subtitle="__('Examine & receive goods & update in the system: record the cartons that came in for each line, with the inspection result and what was measured.')">
+<x-page-header :title="__('Goods received (GRN)')" :subtitle="__('Examine & receive goods & update in the system: record the cartons that came in for each line, with the inspection result and what was measured.')">
     <x-slot:meta>
         <span class="app-pill"><i class="bi bi-box-seam" aria-hidden="true"></i>{{ trans_choice('{0} No line awaiting goods|{1} :count line awaiting goods|[2,*] :count lines awaiting goods', $awaiting->total(), ['count' => $awaiting->total()]) }}</span>
     </x-slot:meta>
     <x-slot:actions>
         <a href="{{ route('goods-receipts.stock') }}" class="btn btn-light"><i class="bi bi-house-door" aria-hidden="true"></i>{{ __('In the warehouse') }}</a>
         @can('supplier_orders.view')
-            <a href="{{ route('supplier-orders.index') }}" class="btn btn-light"><i class="bi bi-kanban" aria-hidden="true"></i>{{ __('Purchase orders') }}</a>
+            <a href="{{ route('supplier-orders.index') }}" class="btn btn-light"><i class="bi bi-kanban" aria-hidden="true"></i>{{ __('Order contracts') }}</a>
         @endcan
     </x-slot:actions>
 </x-page-header>

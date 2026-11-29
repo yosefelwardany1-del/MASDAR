@@ -85,7 +85,7 @@
         $partyLabel = match ($kind) {
             'client_receipt' => __('Client'),
             'supplier_payment' => __('Supplier'),
-            'shipping_payment' => __('Shipping company'),
+            'shipping_payment' => __('Shipping agent'),
             default => __('Party'),
         };
         $partyRequired = in_array($kind, ['client_receipt', 'supplier_payment', 'shipping_payment'], true);
@@ -146,7 +146,7 @@
 
             @if(in_array($kind, ['supplier_payment', 'expense'], true))
                 <div class="col-md-6">
-                    <label class="form-label" for="pay-order">{{ __('Supplier order') }}</label>
+                    <label class="form-label" for="pay-order">{{ __('Order contract') }}</label>
                     <select name="supplier_order_id" id="pay-order" class="form-select @error('supplier_order_id') is-invalid @enderror" @if($kind === 'supplier_payment') data-follows-party @endif>
                         <option value="">{{ __('None') }}</option>
                         @foreach($orders as $o)

@@ -24,7 +24,7 @@
     <div class="col-6 col-lg-3"><x-kpi :label="__('Quotations won')" :value="$funnel['win_rate'] !== null ? $funnel['win_rate'].'%' : '—'" icon="trophy" :hint="__(':won of :decided answered', ['won' => $funnel['accepted'], 'decided' => $funnel['accepted'] + $funnel['declined'] + $funnel['expired']])" /></div>
 </div>
 
-<x-section :title="__('Sales by month')" icon="bar-chart-line" flush class="mb-4" :subtitle="__('Confirmed sales orders, by the month they were confirmed.')">
+<x-section :title="__('Sales by month')" icon="bar-chart-line" flush class="mb-4" :subtitle="__('Confirmed PIs, by the month they were confirmed.')">
     @include('analytics._columns', ['months' => $byMonth])
 </x-section>
 
@@ -58,7 +58,7 @@
 @if($seesPurchases)
     <div class="row g-3">
         <div class="col-lg-6">
-            <x-section :title="__('Purchases by factory')" icon="shop" flush class="h-100" :subtitle="__('Purchase orders confirmed in the range: :amount :book.', ['amount' => Decimal::format($purchaseTotal), 'book' => $book])">
+            <x-section :title="__('Purchases by factory')" icon="shop" flush class="h-100" :subtitle="__('Order contracts confirmed in the range: :amount :book.', ['amount' => Decimal::format($purchaseTotal), 'book' => $book])">
                 @include('analytics._bars', ['rows' => $byFactory])
             </x-section>
         </div>

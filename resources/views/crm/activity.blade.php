@@ -8,7 +8,7 @@
 @endphp
 
 @section('content')
-<x-page-header :title="__('Activity')" :subtitle="__('Every call, message, meeting and visit with clients, suppliers and shipping companies, newest first.')" />
+<x-page-header :title="__('Activity')" :subtitle="__('Every call, message, meeting and visit with clients, suppliers and shipping agents, newest first.')" />
 
 @include('crm._nav', ['active' => 'activity'])
 
@@ -36,7 +36,7 @@
                         <option value="">{{ __('Anyone') }}</option>
                         <option value="client" @selected($filters['kind'] === 'client')>{{ __('Clients') }}</option>
                         <option value="supplier" @selected($filters['kind'] === 'supplier')>{{ __('Suppliers') }}</option>
-                        <option value="shipping" @selected($filters['kind'] === 'shipping')>{{ __('Shipping companies') }}</option>
+                        <option value="shipping" @selected($filters['kind'] === 'shipping')>{{ __('Shipping agents') }}</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-2">

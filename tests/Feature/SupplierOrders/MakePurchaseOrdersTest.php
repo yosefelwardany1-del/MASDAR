@@ -28,8 +28,8 @@ class MakePurchaseOrdersTest extends TestCase
 
         // The PI offers it, the board lists the PI as waiting, and "New" without a PI picks one (no 404).
         $create = route('supplier-orders.create', ['pi' => $pi->id]);
-        $this->actingAs($manager)->get(route('proforma-invoices.show', $pi))->assertOk()->assertSee($create, false)->assertSee('Make purchase orders');
-        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee($create, false)->assertSee('New purchase orders');
+        $this->actingAs($manager)->get(route('proforma-invoices.show', $pi))->assertOk()->assertSee($create, false)->assertSee('Make order contracts');
+        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee($create, false)->assertSee('New order contracts');
         $this->actingAs($manager)->get(route('supplier-orders.create'))->assertOk()->assertSee($pi->reference())->assertSee($create, false);
 
         $group = fn ($supplier, $line) => ['supplier_id' => $supplier->id, 'currency' => 'CNY', 'confirmation_date' => now()->toDateString(),
@@ -58,7 +58,7 @@ class MakePurchaseOrdersTest extends TestCase
 
         $this->actingAs($manager)->get(route('proforma-invoices.show', $pi))->assertOk()->assertDontSee($create, false);
         $this->actingAs($manager)->get($create)->assertRedirect(route('proforma-invoices.show', $pi))
-            ->assertSessionHas('error', 'Purchase orders are made from a confirmed PI: confirm the client\'s deposit first.');
+            ->assertSessionHas('error', 'Order contracts are made from a confirmed PI: confirm the client\'s deposit first.');
         $this->actingAs($manager)->get(route('supplier-orders.index'))->assertSee('made from a confirmed PI')->assertDontSee('made from an issued PI');
 
         BusinessSetting::current()->fill(['orders_from_issued_pi' => true])->save();

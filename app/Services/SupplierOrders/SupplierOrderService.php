@@ -46,7 +46,7 @@ class SupplierOrderService
     {
         return BusinessSetting::current()->orders_from_issued_pi
             ? __('Only an issued, accepted or confirmed PI can be ordered from.')
-            : __('Purchase orders are made from a confirmed PI: confirm the client\'s deposit first.');
+            : __('Order contracts are made from a confirmed PI: confirm the client\'s deposit first.');
     }
 
     public static function isOrderable(ProformaInvoice $pi): bool
@@ -387,7 +387,7 @@ class SupplierOrderService
         }
         $user = User::query()->whereKey($userId)->where('status', 'active')->first();
         if (! $user || ! $user->can('supplier_orders.edit')) {
-            throw ValidationException::withMessages(['merchandiser_id' => __('The merchandiser must be an active user who may edit supplier orders.')]);
+            throw ValidationException::withMessages(['merchandiser_id' => __('The merchandiser must be an active user who may edit order contracts.')]);
         }
 
         return $user;
@@ -419,7 +419,7 @@ class SupplierOrderService
         foreach ($lines as $lineId => $price) {
             $line = $available->get((int) $lineId);
             if (! $line) {
-                throw ValidationException::withMessages(['lines' => __('A line you picked is already on a supplier order or is not on this PI. Reload the page.')]);
+                throw ValidationException::withMessages(['lines' => __('A line you picked is already on an order contract or is not on this PI. Reload the page.')]);
             }
             $price = $this->blankToNull($price) ?? $line->supplier_price;
             if ($price === null || ! is_numeric($price) || bccomp((string) $price, '0', 4) < 0) {

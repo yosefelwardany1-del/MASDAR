@@ -96,7 +96,7 @@ class PostingService
         'shipping_bill' => 'Shipping bill',
         'client_receipt' => 'Client receipt',
         'supplier_payment' => 'Supplier payment',
-        'shipping_payment' => 'Shipping company payment',
+        'shipping_payment' => 'Shipping agent payment',
         'expense' => 'Expense',
         'other_in' => 'Other money in',
         'other_out' => 'Other money out',
@@ -344,21 +344,21 @@ class PostingService
         $order = SupplierOrder::query()->with('supplier')->findOrFail($order->id);
 
         if ($order->status === 'cancelled') {
-            throw new AccountingException(__('Supplier order :number is cancelled; it is not billed.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number is cancelled; it is not billed.', ['number' => $order->number]));
         }
         if (! DB::table('supplier_order_lines')->where('supplier_order_id', $order->id)->exists()) {
-            throw new AccountingException(__('Supplier order :number has no lines to bill.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number has no lines to bill.', ['number' => $order->number]));
         }
         if (! $this->isFullyReceived($order)) {
-            throw new AccountingException(__('Supplier order :number is not fully received yet; it is billed once every line is received.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number is not fully received yet; it is billed once every line is received.', ['number' => $order->number]));
         }
         if ($posted = $this->ledger->postingOf(self::SOURCE_SUPPLIER_ORDER, $order->id, 'supplier_bill')) {
-            throw new AccountingException(__('Supplier order :number is already billed (:entry).', ['number' => $order->number, 'entry' => $posted->number]));
+            throw new AccountingException(__('Order contract :number is already billed (:entry).', ['number' => $order->number, 'entry' => $posted->number]));
         }
 
         $total = (string) DB::table('supplier_order_lines')->where('supplier_order_id', $order->id)->selectRaw('COALESCE(SUM(amount), 0) AS total')->value('total');
         if (! Decimal::isPositive($total)) {
-            throw new AccountingException(__('Supplier order :number has no amount to bill.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number has no amount to bill.', ['number' => $order->number]));
         }
 
         $date = $on ?: ((string) DB::table('goods_receipts as g')->join('supplier_order_lines as l', 'l.id', '=', 'g.supplier_order_line_id')
@@ -370,7 +370,7 @@ class PostingService
         return $this->postNew([
             'entry_date' => $date, 'event' => 'supplier_bill',
             'source_type' => self::SOURCE_SUPPLIER_ORDER, 'source_id' => $order->id,
-            'description' => $this->stored('Bill of supplier order :number from :supplier', ['number' => $order->number, 'supplier' => $order->supplier?->name]),
+            'description' => $this->stored('Bill of order contract :number from :supplier', ['number' => $order->number, 'supplier' => $order->supplier?->name]),
         ], [
             $this->line($this->ruleAccount('supplier_bill', 'debit'), 'debit', $book, $order->currency, $total, $rate, null, $order->number),
             $this->line($this->ruleAccount('supplier_bill', 'credit'), 'credit', $book, $order->currency, $total, $rate, $order->supplier_id, $order->number),
@@ -636,7 +636,7 @@ class PostingService
         $this->authorize($by, 'accounting.edit');
 
         if (! $company->is_shipping) {
-            throw new AccountingException(__(':name is not a shipping company.', ['name' => $company->name]));
+            throw new AccountingException(__(':name is not a shipping agent.', ['name' => $company->name]));
         }
         $amount = Decimal::normalize($amount);
         if (! Decimal::isPositive($amount)) {

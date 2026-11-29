@@ -305,7 +305,7 @@ class ProformaInvoiceService
         return $this->move($pi, ['draft', ...self::REVISABLE], 'cancelled', ['cancelled_at' => now(), 'cancel_reason' => $reason],
             __('This PI is already cancelled or superseded.'), function (ProformaInvoice $pi) use ($by) {
                 if ($pi->status === 'confirmed' && ! $by->can('proforma_invoices.approve')) {
-                    throw ValidationException::withMessages(['pi' => __('A confirmed PI is the sales order: a manager cancels it.')]);
+                    throw ValidationException::withMessages(['pi' => __('A confirmed PI is cancelled by a manager.')]);
                 }
                 // A draft — a first draft, or a revision being prepared — is dropped freely: money and
                 // invoices belong to the PI number, which lives on in its current revision.
@@ -343,7 +343,7 @@ class ProformaInvoiceService
                 ->whereColumn('sol.supplier_order_id', 'so.id')->whereNull('sol.released_at')->whereIn('pl.proforma_invoice_id', $revisions))
             ->orderBy('so.number')->pluck('so.number');
         if ($orders->isNotEmpty()) {
-            return __('This PI has purchase orders (:orders). Cancel them first.', ['orders' => $orders->implode(', ')]);
+            return __('This PI has order contracts (:orders). Cancel them first.', ['orders' => $orders->implode(', ')]);
         }
 
         return null;

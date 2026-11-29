@@ -49,11 +49,11 @@
     $openStep = (int) old('step_id');
     $openAction = old('action');
     $dateFormFailed = old('delivery_date') !== null;
-    $pageTitle = new HtmlString(e(__('Purchase order')).' <span class="app-ltr">'.e($order->number).'</span>');
+    $pageTitle = new HtmlString(e(__('Order contract')).' <span class="app-ltr">'.e($order->number).'</span>');
 @endphp
 
 <x-page-header :title="$pageTitle"
-               :back="route('supplier-orders.index')" :back-label="__('Purchase orders')"
+               :back="route('supplier-orders.index')" :back-label="__('Order contracts')"
                :subtitle="collect([$seeSuppliers ? $order->supplier?->name : null, $clientNames ?: null])->filter()->join(' · ') ?: null">
     <x-slot:meta>
         @include('supplier-orders._status', ['status' => $order->status])
@@ -68,7 +68,7 @@
             <a href="{{ route('goods-receipts.index', ['order' => $order->id]) }}" class="btn btn-light"><i class="bi bi-clipboard-check" aria-hidden="true"></i>{{ __('Receive goods') }}</a>
         @endif
         @if(\App\Support\Access\Visibility::canSeeSupplierPrices(auth()->user()))
-            <a href="{{ route('supplier-orders.contract', $order) }}" target="_blank" class="btn btn-light"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>{{ __('Purchase contract') }}</a>
+            <a href="{{ route('supplier-orders.contract', $order) }}" target="_blank" class="btn btn-light"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>{{ __('Print the contract') }}</a>
             @if($order->status !== 'cancelled')
                 <a href="{{ route('documents.send.create', ['type' => 'purchase-contract', 'id' => $order->id]) }}" class="btn btn-light"><i class="bi bi-send" aria-hidden="true"></i>{{ __('Send the contract') }}</a>
             @endif
@@ -291,7 +291,7 @@
         </x-section>
 
         {{-- The order's own details. --}}
-        <x-section :title="__('Supplier order')" icon="file-earmark-text">
+        <x-section :title="__('Order contract')" icon="file-earmark-text">
             @php
                 $supplierValue = '—';
                 if ($seeSuppliers && $order->supplier) {

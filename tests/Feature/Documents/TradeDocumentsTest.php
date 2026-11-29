@@ -81,7 +81,7 @@ class TradeDocumentsTest extends TestCase
         $manager = User::where('email', 'manager@example.test')->sole();
 
         $this->actingAs($manager)->get(route('supplier-orders.contract', $order))->assertOk()
-            ->assertSee('PURCHASE CONTRACT')->assertSee('采购合同')->assertSee('义乌明亮家居用品厂')->assertSee('CNY 3.10')
+            ->assertSee('ORDER CONTRACT')->assertSee('订货合同')->assertSee('义乌明亮家居用品厂')->assertSee('CNY 3.10')
             ->assertDontSee('Gulf Home Trading LLC')->assertDontSee('$0.875');
         // Whoever may not see supplier prices may not print it.
         $sales = User::where('email', 'sales@example.test')->sole();
@@ -110,7 +110,7 @@ class TradeDocumentsTest extends TestCase
     {
         $this->assertSame('PO', BusinessSetting::current()->supplier_order_prefix);
         $manager = User::factory()->create()->assignRole(Roles::MANAGER);
-        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee(__('Purchase orders'));
-        $this->actingAs($manager)->get(route('proforma-invoices.index'))->assertOk()->assertSee(__('Sales orders (PI)'));
+        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee(__('Order contracts'));
+        $this->actingAs($manager)->get(route('proforma-invoices.index'))->assertOk()->assertSee(__('Proforma invoices (PI)'));
     }
 }

@@ -54,7 +54,7 @@ return [
         'signed_in' => false,
     ],
     'proforma_invoices' => [
-        'label' => 'Sales orders (PI)',
+        'label' => 'Proforma invoices (PI)',
         'route' => 'proforma-invoices.index',
         'group' => 'operations',
         'icon' => 'bi-receipt',
@@ -62,7 +62,7 @@ return [
         'signed_in' => false,
     ],
     'supplier_orders' => [
-        'label' => 'Purchase orders',
+        'label' => 'Order contracts',
         'route' => 'supplier-orders.index',
         'group' => 'operations',
         'icon' => 'bi-kanban',
@@ -71,7 +71,7 @@ return [
         'signed_in' => false,
     ],
     'goods_receipts' => [
-        'label' => 'Goods receipt & inspection',
+        'label' => 'Goods received (GRN)',
         'route' => 'goods-receipts.index',
         'group' => 'operations',
         'icon' => 'bi-clipboard-check',
@@ -80,7 +80,7 @@ return [
         'signed_in' => false,
     ],
     'containers' => [
-        'label' => 'Container follow-up',
+        'label' => 'Containers',
         'route' => 'containers.index',
         'group' => 'operations',
         'icon' => 'bi-boxes',
@@ -127,7 +127,7 @@ return [
         'signed_in' => false,
     ],
     'shipping_companies' => [
-        'label' => 'Shipping companies',
+        'label' => 'Shipping agents',
         'route' => 'shipping-companies.index',
         'group' => 'parties',
         'icon' => 'bi-truck',

@@ -78,7 +78,7 @@
             <a href="{{ route('profit.pi', $pi) }}" class="btn btn-light"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>{{ __('Profit') }}</a>
         @endif
         @if($makeOrders)
-            <a href="{{ route('supplier-orders.create', ['pi' => $pi->id]) }}" class="btn btn-primary"><i class="bi bi-cart-plus" aria-hidden="true"></i>{{ __('Make purchase orders') }}</a>
+            <a href="{{ route('supplier-orders.create', ['pi' => $pi->id]) }}" class="btn btn-primary"><i class="bi bi-cart-plus" aria-hidden="true"></i>{{ __('Make order contracts') }}</a>
         @endif
         @if($canEdit)
             @if($pi->isDraft())

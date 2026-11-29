@@ -33,7 +33,7 @@
             @break
         @case('supplier_orders')
             @php $link = RouteFacade::has('supplier-orders.show'); @endphp
-            <x-section :title="__('Supplier orders')" icon="kanban" flush class="mb-3">
+            <x-section :title="__('Order contracts')" icon="kanban" flush class="mb-3">
                 @if($rows->isEmpty())
                     <div class="app-panel-empty app-panel-empty--muted"><i class="bi bi-kanban" aria-hidden="true"></i>{{ __('None yet.') }}</div>
                 @else

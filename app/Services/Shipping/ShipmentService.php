@@ -88,7 +88,7 @@ class ShipmentService
     public function bookOrder(Shipment $shipment, SupplierOrder $order, User $by): ShipmentOrder
     {
         if ($order->status !== 'open') {
-            throw ValidationException::withMessages(['supplier_order_id' => __('Only an open supplier order can be booked.')]);
+            throw ValidationException::withMessages(['supplier_order_id' => __('Only an open order contract can be booked.')]);
         }
         if ($this->queries->isBooked($shipment, $order)) {
             throw ValidationException::withMessages(['supplier_order_id' => __('This order is already booked on this shipment.')]);

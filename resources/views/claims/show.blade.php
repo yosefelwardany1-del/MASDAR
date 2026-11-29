@@ -35,7 +35,7 @@
         <x-section :title="__('The claim')" icon="exclamation-octagon">
             <x-detail-list :cols="2" :items="array_filter([
                 __('Factory') => $seesSuppliers ? $claim->supplier?->name : null,
-                __('Purchase order') => $seesSuppliers && $claim->supplierOrder ? new \Illuminate\Support\HtmlString('<a class=\'app-ltr\' href=\''.e(route('supplier-orders.show', $claim->supplierOrder)).'\'>'.e($claim->supplierOrder->number).'</a>') : null,
+                __('Order contract') => $seesSuppliers && $claim->supplierOrder ? new \Illuminate\Support\HtmlString('<a class=\'app-ltr\' href=\''.e(route('supplier-orders.show', $claim->supplierOrder)).'\'>'.e($claim->supplierOrder->number).'</a>') : null,
                 __('Client') => $claim->client?->name,
                 __('PI') => $claim->proformaInvoice ? new \Illuminate\Support\HtmlString('<a class=\'app-ltr\' href=\''.e(route('proforma-invoices.show', $claim->proformaInvoice)).'\'>'.e($claim->proformaInvoice->reference()).'</a>') : null,
                 __('Opened on') => $claim->opened_on->format('Y-m-d'),

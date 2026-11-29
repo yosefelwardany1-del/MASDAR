@@ -43,7 +43,7 @@
         __('Container type') => $typeName,
         __('Seal no.') => $ltr($container->seal_no),
         __('Shipment') => new HtmlString('<a href="'.e(route('shipments.show', $shipment)).'" class="app-ltr">'.e($shipment->number).'</a>'),
-        __('Shipping company') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
+        __('Shipping agent') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
         __('Shipping mode') => $shipment->mode ? ($modes[$shipment->mode] ?? $shipment->mode) : null,
         __('Vessel').' / '.__('Voyage') => $ltr(($shipment->vessel ?: '—').' / '.($shipment->voyage ?: '—')),
         __('Booking no.') => $ltr($shipment->booking_no),
@@ -222,7 +222,7 @@
     <div class="table-responsive app-board">
         <table class="table align-middle mb-0">
             <thead><tr>
-                <th>{{ __('Item') }}</th><th>{{ __('Client / PI') }}</th><th>{{ __('Supplier order') }}</th>
+                <th>{{ __('Item') }}</th><th>{{ __('Client / PI') }}</th><th>{{ __('Order contract') }}</th>
                 <th class="text-end">{{ __('Cartons') }}</th><th class="text-end">{{ __('Quantity') }}</th><th class="text-end">{{ __('CBM') }}</th><th class="text-end">{{ __('KG') }}</th>
                 @can('containers.edit')<th><span class="visually-hidden">{{ __('Actions') }}</span></th>@endcan
             </tr></thead>

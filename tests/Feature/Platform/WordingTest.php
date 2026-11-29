@@ -69,11 +69,11 @@ class WordingTest extends TestCase
     {
         $manager = $this->user(Roles::MANAGER);
         $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()
-            ->assertSee('made from a confirmed PI, followed step by step')->assertSee('Purchase orders are made from a confirmed PI and appear here')
+            ->assertSee('made from a confirmed PI, followed step by step')->assertSee('Order contracts are made from a confirmed PI and appear here')
             ->assertDontSee('from an issued PI');
         app(BusinessSettingsService::class)->update(['orders_from_issued_pi' => true]);
         $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()
-            ->assertSee('made from an issued PI, followed step by step')->assertSee('Purchase orders are made from an issued PI and appear here')
+            ->assertSee('made from an issued PI, followed step by step')->assertSee('Order contracts are made from an issued PI and appear here')
             ->assertDontSee('from a confirmed PI');
     }
 

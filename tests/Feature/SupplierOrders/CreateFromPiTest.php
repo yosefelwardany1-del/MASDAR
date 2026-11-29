@@ -109,7 +109,7 @@ class CreateFromPiTest extends TestCase
 
         $service->createFromPi($pi, [['supplier_id' => $supplier->id, 'lines' => [$l2->id => null]]], $merch);
         $this->actingAs($merch)->get(route('supplier-orders.create', ['pi' => $pi->id]))->assertOk()
-            ->assertSee(__('Every line of this PI is already on a supplier order.'));
+            ->assertSee(__('Every line of this PI is already on an order contract.'));
     }
 
     public function test_a_line_ordered_from_an_older_revision_is_not_offered_from_the_new_one(): void

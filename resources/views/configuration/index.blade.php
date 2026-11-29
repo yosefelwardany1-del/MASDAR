@@ -50,7 +50,7 @@
 
             <x-section :title="__('Currencies')" icon="currency-exchange">
                 <div class="row g-3">
-                    @foreach(['pi_currency' => __('Proforma Invoices in'), 'supplier_currency' => __('Supplier orders in'), 'book_currency' => __('Books kept in')] as $field => $label)
+                    @foreach(['pi_currency' => __('Proforma Invoices in'), 'supplier_currency' => __('Order contracts in'), 'book_currency' => __('Books kept in')] as $field => $label)
                         <div class="col-md-4">
                             <label class="form-label" for="{{ $field }}">{{ $label }}</label>
                             <select id="{{ $field }}" name="{{ $field }}" class="form-select @error($field) is-invalid @enderror">
@@ -72,7 +72,7 @@
                     'sales_see_supplier_prices' => __('Sales staff see suppliers and supplier prices'),
                     'sales_own_clients_only' => __('Sales staff see only the clients they manage'),
                     'block_loading_unpaid' => __('Goods are not loaded until the client has paid in full (a manager can override)'),
-                    'orders_from_issued_pi' => __('Purchase orders may be made from an issued PI, before the client\'s deposit (otherwise from a confirmed PI only)'),
+                    'orders_from_issued_pi' => __('Order contracts may be made from an issued PI, before the client\'s deposit (otherwise from a confirmed PI only)'),
                     'part_cartons_allowed' => __('PI and quotation lines may have part cartons (otherwise whole cartons only)'),
                 ] as $flag => $label)
                     <div class="app-switch">
@@ -170,7 +170,7 @@
                         <div class="form-text">{{ __('Empty: the invoice shows none.') }}</div>
                     </div>
                     <div class="col-12">
-                        <label class="form-label" for="purchase_contract_terms">{{ __('Terms of the purchase contract (English and Chinese)') }}</label>
+                        <label class="form-label" for="purchase_contract_terms">{{ __('Terms of the order contract (English and Chinese)') }}</label>
                         <textarea id="purchase_contract_terms" name="purchase_contract_terms" rows="6" class="form-control @error('purchase_contract_terms') is-invalid @enderror" placeholder="{{ \App\Models\BusinessSetting::DEFAULT_PURCHASE_CONTRACT_TERMS }}">{{ old('purchase_contract_terms', $setting->purchase_contract_terms) }}</textarea>
                         <div class="form-text">{{ __('Empty: the standard terms shown here are printed. Write MASDAR\'s own to replace them.') }}</div>
                     </div>
@@ -264,8 +264,8 @@
             <x-section :title="__('Number prefixes')" icon="hash">
                 <div class="row g-3">
                     @foreach([
-                        'client_prefix' => __('Clients'), 'supplier_prefix' => __('Suppliers'), 'shipping_company_prefix' => __('Shipping companies'),
-                        'product_prefix' => __('Products'), 'pi_prefix' => __('Proforma invoices'), 'supplier_order_prefix' => __('Supplier orders'),
+                        'client_prefix' => __('Clients'), 'supplier_prefix' => __('Suppliers'), 'shipping_company_prefix' => __('Shipping agents'),
+                        'product_prefix' => __('Products'), 'pi_prefix' => __('Proforma invoices'), 'supplier_order_prefix' => __('Order contracts'),
                         'shipment_prefix' => __('Shipments'), 'payment_prefix' => __('Payments'), 'journal_prefix' => __('Journal entries'),
                         'employee_prefix' => __('Employees'), 'payroll_prefix' => __('Payroll runs'), 'quotation_prefix' => __('Quotations'),
                         'claim_prefix' => __('Claims'), 'credit_note_prefix' => __('Credit notes'), 'debit_note_prefix' => __('Debit notes'), 'sourcing_prefix' => __('Factory quotes'), 'expense_claim_prefix' => __('Expense claims'), 'asset_prefix' => __('Fixed assets'), 'sample_prefix' => __('Samples'), 'service_invoice_prefix' => __('Service invoices'),

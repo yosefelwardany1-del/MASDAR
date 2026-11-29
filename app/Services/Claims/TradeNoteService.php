@@ -240,10 +240,10 @@ class TradeNoteService
             }
             $order = filled($data['supplier_order_id'] ?? null) ? SupplierOrder::query()->find((int) $data['supplier_order_id']) : ($claim?->supplierOrder);
             if (filled($data['supplier_order_id'] ?? null) && ! $order) {
-                $errors['supplier_order_id'] = __('That purchase order does not exist.');
+                $errors['supplier_order_id'] = __('That order contract does not exist.');
             }
             if ($order && filled($data['party_id'] ?? null) && (int) $data['party_id'] !== (int) $order->supplier_id) {
-                $errors['party_id'] = __('That purchase order is with another supplier. Choose its supplier, or another order.');
+                $errors['party_id'] = __('That order contract is with another supplier. Choose its supplier, or another order.');
             }
             $partyId = $order?->supplier_id ?? (filled($data['party_id'] ?? null) ? (int) $data['party_id'] : $claim?->supplier_id);
             $party = $partyId ? Party::query()->whereKey($partyId)->where('is_supplier', true)->first() : null;

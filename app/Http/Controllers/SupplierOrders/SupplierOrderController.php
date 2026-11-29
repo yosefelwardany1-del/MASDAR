@@ -134,10 +134,10 @@ class SupplierOrderController extends Controller
         $created = $this->orders->createFromPi($pi, $groups, $request->user());
 
         if ($created->count() === 1) {
-            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Supplier order :number created.', ['number' => $created->first()->number]));
+            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Order contract :number created.', ['number' => $created->first()->number]));
         }
 
-        return redirect()->route('supplier-orders.index')->with('success', __('Supplier orders created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
+        return redirect()->route('supplier-orders.index')->with('success', __('Order contracts created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
     }
 
     /**
@@ -218,7 +218,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate($this->headerRules(''));
         $this->orders->updateHeader($supplierOrder, $data, $request->user());
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order updated.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract updated.'));
     }
 
     public function changeDeliveryDate(Request $request, SupplierOrder $supplierOrder)
@@ -247,7 +247,7 @@ class SupplierOrderController extends Controller
         abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
         $this->orders->complete($supplierOrder, $request->user(), $request->string('reason')->toString() ?: null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order completed.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract completed.'));
     }
 
     public function cancel(Request $request, SupplierOrder $supplierOrder)
@@ -256,7 +256,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
         $this->orders->cancel($supplierOrder, $request->user(), $data['reason']);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order cancelled.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract cancelled.'));
     }
 
     public function reopen(Request $request, SupplierOrder $supplierOrder)
@@ -265,7 +265,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
         $this->orders->reopen($supplierOrder, $request->user(), $data['reason'] ?? null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order reopened.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract reopened.'));
     }
 
     /** Pick lines of a PI to add to this open order. */

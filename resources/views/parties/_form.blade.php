@@ -136,10 +136,10 @@
 
 @if($section(PartyKind::Shipping) !== null)
     <fieldset class="app-docform__section {{ $section(PartyKind::Shipping) }}" data-kind-section="shipping">
-        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping company details') }}</legend>
+        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping agent details') }}</legend>
         <div class="row g-3">
             <div class="col-md-6">
-                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping company'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
+                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping agent'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="tracking_url_template">{{ __('Tracking address') }}</label>

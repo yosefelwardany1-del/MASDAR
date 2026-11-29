@@ -107,7 +107,9 @@ Single company: there is no multi-company layer (a guard test fails on a `compan
   the permissions. Its order and groups follow the structure MASDAR sent (spec §5.9, S5): Dashboard,
   Operations, Customers/suppliers/shipping agents (`parties`), Accounting, Marketing &
   development, then HR and Administration; `MenuStructureTest` holds it. A new screen goes under
-  the S5 section that holds it.
+  the S5 section that holds it. Screens use S5's names: Proforma invoices (PI), Order contracts
+  (OC, the table `supplier_orders`), Goods received (GRN), Containers, Shipping agents (the parties
+  of kind `shipping_company`); routes and tables keep their names.
 - Permissions are `{screen}.{level}`, levels cumulative: `view` ⊂ `edit` ⊂ `approve`
   (`App\Security\Screens::grantsFor`). Screens marked `signed_in` need sign-in only.
 - MASDAR's roles (`App\Security\Roles`, spec §6): `manager` (every screen), `sales`,
@@ -161,8 +163,8 @@ tables through one service; the others only read them or call that service.
 | Clients, suppliers, shipping companies, CRM | `clients.*`, `suppliers.*`, `shipping-companies.*`, `crm.*` (overview, `.pipeline`, `.activity`, `.tasks`) | `Parties\PartyService` (also client_stage_changes), `Crm\CrmService`; `Crm\CrmQueries` (read-only) |
 | Products | `products.*`, `products.photo` | `Products\ProductService` |
 | Quotations | `quotations.*` (incl. `.print`, `.convert` into a draft PI) | `Quotations\QuotationService` |
-| Proforma invoices — the sales orders | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Sales orders (PI)" | `ProformaInvoices\ProformaInvoiceService` |
-| Order follow-up — the purchase orders | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual purchase contract), `goods-receipts.*`; menu "Purchase orders" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
+| Proforma invoices (PI) | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Proforma invoices (PI)" | `ProformaInvoices\ProformaInvoiceService` |
+| Order follow-up — the order contracts (OC) | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual order contract), `goods-receipts.*`; menu "Order contracts" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
 | Container follow-up | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService}` |
 | Money | `payments.*`, `money-accounts.*`, `fx-rates.*` | `Finance\{PaymentService,MoneyAccountService,FxRateService}` |
 | Accounting | `accounting.*` (chart, rules, periods, journal, the posting queue), `finance-reports.*` | `Accounting\{PostingService,ChartOfAccountsService,PeriodService}` |

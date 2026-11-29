@@ -33,7 +33,7 @@ class DocumentRegistry
     public const TYPES = [
         'quotation' => [Quotation::class, 'Quotation', 'quotations'],
         'proforma-invoice' => [ProformaInvoice::class, 'Proforma Invoice', 'proforma_invoices'],
-        'purchase-contract' => [SupplierOrder::class, 'Purchase Contract', 'supplier_orders'],
+        'purchase-contract' => [SupplierOrder::class, 'Order Contract', 'supplier_orders'],
         'packing-list' => [Container::class, 'Packing List', 'containers'],
         'commercial-invoice' => [Container::class, 'Commercial Invoice', 'containers'],
         'credit-note' => [TradeNote::class, 'Credit Note', 'claims'],

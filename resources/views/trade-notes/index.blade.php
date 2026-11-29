@@ -11,7 +11,7 @@
 @section('content')
 <x-page-header :title="__('Claims & notes')" :subtitle="$kind === 'credit'
     ? __('Money given back to a client on a PI: they owe that much less. Issued by a manager, posted to the books.')
-    : __('Money claimed back from a factory on a purchase order: MASDAR owes that much less. Issued by a manager, posted to the books.')">
+    : __('Money claimed back from a factory on an order contract: MASDAR owes that much less. Issued by a manager, posted to the books.')">
     @can('claims.edit')
         <x-slot:actions><a href="{{ route('trade-notes.create', ['kind' => $kind]) }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ $kind === 'credit' ? __('New credit note') : __('New debit note') }}</a></x-slot:actions>
     @endcan
@@ -26,7 +26,7 @@
             <table class="table table-hover align-middle mb-0">
                 <thead><tr>
                     <th scope="col">{{ __('Note') }}</th><th scope="col">{{ $kind === 'credit' ? __('Client') : __('Factory') }}</th>
-                    <th scope="col">{{ $kind === 'credit' ? __('PI') : __('Purchase order') }}</th><th scope="col">{{ __('Claim') }}</th>
+                    <th scope="col">{{ $kind === 'credit' ? __('PI') : __('Order contract') }}</th><th scope="col">{{ __('Claim') }}</th>
                     <th scope="col">{{ __('Date') }}</th><th scope="col" class="text-end">{{ __('Amount') }}</th><th scope="col">{{ __('Status') }}</th>
                 </tr></thead>
                 <tbody>

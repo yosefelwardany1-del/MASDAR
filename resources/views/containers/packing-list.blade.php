@@ -55,7 +55,7 @@
     <div><span>Port of discharge</span>{{ $pod ?: '—' }}</div>
     <div><span>ETD</span>{{ $shipment->etd?->format('d M Y') ?? '—' }}</div>
     <div><span>ETA</span>{{ $shipment->eta?->format('d M Y') ?? '—' }}</div>
-    <div><span>Shipping company</span>{{ $shippingCompany ?: '—' }}</div>
+    <div><span>Shipping agent</span>{{ $shippingCompany ?: '—' }}</div>
     <div><span>Date</span>{{ now()->format('d M Y') }}</div>
 </div>
 

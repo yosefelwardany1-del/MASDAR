@@ -139,7 +139,7 @@ class ClaimService
 
         $order = filled($data['supplier_order_id'] ?? null) ? SupplierOrder::query()->find((int) $data['supplier_order_id']) : null;
         if (filled($data['supplier_order_id'] ?? null) && ! $order) {
-            $errors['supplier_order_id'] = __('That purchase order does not exist.');
+            $errors['supplier_order_id'] = __('That order contract does not exist.');
         }
         $supplierId = $order?->supplier_id ?? (filled($data['supplier_id'] ?? null) ? (int) $data['supplier_id'] : null);
         if ($supplierId !== null) {
@@ -165,7 +165,7 @@ class ClaimService
             }
         }
         if ($supplierId === null && $clientId === null) {
-            $errors['supplier_order_id'] = __('Name the purchase order or supplier the claim is against, the client it is with, or both.');
+            $errors['supplier_order_id'] = __('Name the order contract or supplier the claim is against, the client it is with, or both.');
         }
 
         $description = trim((string) ($data['description'] ?? ''));

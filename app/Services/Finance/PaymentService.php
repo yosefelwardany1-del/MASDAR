@@ -354,7 +354,7 @@ class PaymentService
             $message = match ($kind) {
                 'client_receipt' => __('Choose the client who paid.'),
                 'supplier_payment' => __('Choose the supplier paid.'),
-                default => __('Choose the shipping company paid.'),
+                default => __('Choose the shipping agent paid.'),
             };
             if (! $party || ! $party->{$flag}) {
                 $errors['party_id'] = $message;

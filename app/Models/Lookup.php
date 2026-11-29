@@ -22,7 +22,7 @@ class Lookup extends Model
         'container_status' => 'Container statuses',
         'port' => 'Ports',
         'shipping_mode' => 'Shipping modes',
-        'shipping_company_kind' => 'Kinds of shipping company',
+        'shipping_company_kind' => 'Kinds of shipping agent',
         'party_source' => 'How clients find us',
         'client_stage' => 'Client stages',
         'interaction_channel' => 'Contact channels',

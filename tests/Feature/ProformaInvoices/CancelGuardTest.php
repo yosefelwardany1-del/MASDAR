@@ -72,11 +72,11 @@ class CancelGuardTest extends TestCase
         $sales = $this->userWith(Roles::SALES);
         $pi = $this->confirmedPi();
         $pi->client->forceFill(['account_manager_id' => $sales->id])->save();
-        $this->cancel($pi, $sales)->assertSessionHasErrors(['pi' => 'A confirmed PI is the sales order: a manager cancels it.']);
+        $this->cancel($pi, $sales)->assertSessionHasErrors(['pi' => 'A confirmed PI is cancelled by a manager.']);
 
         $order = SupplierOrder::factory()->create();
         SupplierOrderLine::factory()->create(['supplier_order_id' => $order->id, 'pi_line_id' => $pi->lines()->first()->id]);
-        $this->cancel($pi)->assertSessionHasErrors(['pi' => "This PI has purchase orders ({$order->number}). Cancel them first."]);
+        $this->cancel($pi)->assertSessionHasErrors(['pi' => "This PI has order contracts ({$order->number}). Cancel them first."]);
         $this->assertSame('confirmed', $pi->fresh()->status);
     }
 
