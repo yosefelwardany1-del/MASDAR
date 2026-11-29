@@ -2782,5 +2782,14 @@
     "PI type (for a new PI)": "形式发票类型（用于新形式发票）",
     "Proposed when a factory quote becomes a PI line; empty: typed each time.": "将工厂报价转为形式发票行时预填；留空则每次手动输入。",
     "The factory's price in the PI's currency, plus MASDAR's margin, plus any other cost per unit. The factory and its price stay on the line and are never printed.": "工厂价格按形式发票币种折算，加上 MASDAR 的利润和每单位其他费用。工厂及其价格保留在该行上，绝不打印。",
-    "This request is already on a quotation or a PI.": "此询价已在报价单或形式发票中。"
+    "This request is already on a quotation or a PI.": "此询价已在报价单或形式发票中。",
+    "All done": "全部完成",
+    "Cartons of this PI": "本形式发票的箱数",
+    "Cartons per line": "各行箱数",
+    "Not numbered yet": "尚未编号",
+    "On order contracts": "已下订货合同",
+    "Order status": "订单状态",
+    "Ordered by the client": "客户订购",
+    "{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.": "{1} 其订货合同有 1 个步骤逾期。|[2,*] 其订货合同有 :count 个步骤逾期。",
+    "{1} one late|[2,*] :count late": "{1} 1 个逾期|[2,*] :count 个逾期"
 }

@@ -572,7 +572,7 @@ administration keep their own sections.
 | 1.7 | Warehouse — load from the factory or from preset warehouses | Goods in the warehouse (received, not loaded), the place as free text | Partly: the warehouse list and the choice are to build (Q-S6) |
 | 1.8 | Container packing list — updated on the phone, exported | Container follow-up: the packing list | Built |
 | 1.9 | Container commercial invoice — percentage model and sales model | Container follow-up: the commercial invoice, sales model | Partly: the percentage model is to build (Q-S3) |
-| 1.10 | Orders — every order's status for the managers | Proforma invoices (PI) and the Order contracts board | Partly: one page per order's status may be added |
+| 1.10 | Orders — every order's status for the managers | Each PI's page: its stage, order contracts and their steps, cartons ordered/on order/received/loaded per line, containers and ETA; the Order contracts board for every order | Built |
 | 2.1–2.3 | Customers, suppliers, shipping agents — orders, containers, finance, chat | Clients, Suppliers, Shipping companies: documents, money and the CRM log on each page | Built; chat is OPEN (Q-S4) |
 | 3.1 | Banks | Payments (money accounts, exchange rates) and Bank reconciliation | Built |
 | 3.2 | Chart of accounts | Accounting | Built |

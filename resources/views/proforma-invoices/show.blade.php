@@ -426,6 +426,77 @@
     </section>
 @endif
 
+{{-- S5 1.10 and the meeting's order follow-up table: the order's whole path, from this PI to its containers. --}}
+@if($orderStatus)
+    @php $os = $orderStatus; $fmt = fn ($v) => \App\Services\ProformaInvoices\PiAmounts::number((string) $v); @endphp
+    <x-section :title="__('Order status')" icon="signpost-split" class="mt-3" id="order-status"
+               :subtitle="$os['late'] ? trans_choice('{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.', $os['late'], ['count' => $os['late']]) : null">
+        <x-stepper :steps="$os['stages']" :label="__('Order status')" />
+
+        @if($os['orders'] !== [])
+            <h3 class="h6 mt-3">{{ __('Order contracts') }}</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th scope="col">{{ __('Number') }}</th>@if($seeSuppliers)<th scope="col">{{ __('Supplier') }}</th>@endif<th scope="col">{{ __('Status') }}</th>
+                        <th scope="col">{{ __('Delivery date') }}</th><th scope="col" class="text-end">{{ __('Steps done') }}</th><th scope="col">{{ __('Next step') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($os['orders'] as $o)
+                        <tr>
+                            <td><a href="{{ route('supplier-orders.show', $o['order']) }}" class="app-ltr fw-semibold">{{ $o['order']->number }}</a></td>
+                            @if($seeSuppliers)<td>{{ $o['supplier'] }}</td>@endif
+                            <td>@include('supplier-orders._status', ['status' => $o['order']->status])</td>
+                            <td class="app-num">{{ $o['order']->delivery_date?->toDateString() ?? '—' }}</td>
+                            <td class="text-end"><span class="app-num">{{ $o['settled'] }}/{{ $o['total'] }}</span>@if($o['late']) <x-status tone="late">{{ trans_choice('{1} one late|[2,*] :count late', $o['late'], ['count' => $o['late']]) }}</x-status>@endif</td>
+                            <td>@if($o['next']){{ $o['next']['label'] }}@if($o['next']['date']) <span class="small text-muted app-num">{{ $o['next']['date'] }}</span>@endif @else <span class="text-muted">{{ __('All done') }}</span>@endif</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <h3 class="h6 mt-3">{{ __('Cartons per line') }}</h3>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">{{ __('No.') }}</th><th scope="col">{{ __('Item') }}</th><th scope="col" class="text-end">{{ __('Ordered by the client') }}</th>
+                    <th scope="col" class="text-end">{{ __('On order contracts') }}</th><th scope="col" class="text-end">{{ __('Received') }}</th><th scope="col" class="text-end">{{ __('Loaded') }}</th></tr></thead>
+                <tbody>
+                @foreach($os['lines'] as $l)
+                    @php $full = fn ($v) => bccomp((string) $v, (string) $l->ordered, 4) >= 0; @endphp
+                    <tr>
+                        <td class="app-num">{{ $l->line_no }}</td>
+                        <td>{{ \Illuminate\Support\Str::limit(strtok((string) $l->description, "\n"), 60) }}</td>
+                        <td class="text-end app-num">{{ $fmt($l->ordered) }}</td>
+                        @foreach(['on_order', 'received', 'loaded'] as $col)
+                            <td class="text-end app-num {{ $full($l->{$col}) ? 'text-success fw-semibold' : '' }}">{{ $fmt($l->{$col}) }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if($os['containers'] !== [])
+            <h3 class="h6 mt-3">{{ __('Containers') }}</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th scope="col">{{ __('Container') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('ETA') }}</th><th scope="col" class="text-end">{{ __('Cartons of this PI') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($os['containers'] as $c)
+                        <tr>
+                            <td><a href="{{ route('containers.show', $c->container) }}" class="app-ltr fw-semibold">{{ $c->container->container_no ?: __('Not numbered yet') }}</a></td>
+                            <td>{{ $c->status ?? '—' }}</td>
+                            <td class="app-num">{{ $c->eta ?? '—' }}</td>
+                            <td class="text-end app-num">{{ $fmt($c->cartons) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-section>
+@endif
+
 @php $showPayments = $payments !== null && (! $pi->isDraft() || $payments->isNotEmpty()); @endphp
 <div class="row g-3 mt-0">
     @if($showPayments)

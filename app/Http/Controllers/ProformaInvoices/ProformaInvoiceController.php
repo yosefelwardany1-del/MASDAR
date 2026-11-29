@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\ProformaInvoice;
 use App\Models\Setting;
 use App\Services\Claims\NoteQueries;
+use App\Services\Orders\OrderStatus;
 use App\Services\ProformaInvoices\PiAmounts;
 use App\Services\ProformaInvoices\ProformaInvoiceService;
 use App\Services\SupplierOrders\SupplierOrderService;
@@ -109,6 +110,8 @@ class ProformaInvoiceController extends Controller
             'makeOrders' => $seeSuppliers && $user->can('supplier_orders.edit') && SupplierOrderService::isOrderable($pi)
                 && app(SupplierOrderService::class)->unassignedLines($pi)->isNotEmpty(),
             'lineForms' => $lineForms,
+            // S5 1.10: the order's path, once the PI is out of draft and alive.
+            'orderStatus' => $pi->is_current && in_array($pi->status, ['issued', 'accepted', 'confirmed'], true) ? app(OrderStatus::class)->for($pi, $user) : null,
             'products' => $lineForms ? Product::query()->where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit']) : collect(),
             'suppliers' => $lineForms && $seeSuppliers ? Party::query()->suppliers()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
             'units' => Lookup::options('unit'),

@@ -213,6 +213,8 @@ postable accounts, outside a closed period, and never changes after.
   `client_stage_changes` by `PartyService`) and the stage its latest PI reached in the
   documents. Stages marked `from_documents` on the client_stage list are never typed
   (`PartyService` refuses them); `closed` ones are not chased. Use this, not `parties.stage`.
+- An order's whole path (S5 1.10, on the PI page): `Orders\OrderStatus::for($pi, $viewer)` — the stage
+  (`CrmQueries::stagesOfPis`), order contracts and their steps, cartons per line, containers.
 - Attention (home page and `masdar:daily-alerts`): `Dashboard\AttentionQueries` covers late and
   due steps, containers late or arriving soon, PIs booked to ship but not paid in full, and tasks.
 

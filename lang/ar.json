@@ -2782,5 +2782,14 @@
     "PI type (for a new PI)": "نوع الفاتورة (لفاتورة مبدئية جديدة)",
     "Proposed when a factory quote becomes a PI line; empty: typed each time.": "يُقترح عند تحويل عرض المصنع إلى بند في الفاتورة المبدئية؛ وإن تُرك فارغاً يُكتب في كل مرة.",
     "The factory's price in the PI's currency, plus MASDAR's margin, plus any other cost per unit. The factory and its price stay on the line and are never printed.": "سعر المصنع بعملة الفاتورة المبدئية، مضافاً إليه هامش ربح مصدر وأي تكاليف أخرى للوحدة. يبقى المصنع وسعره على البند ولا يُطبعان أبداً.",
-    "This request is already on a quotation or a PI.": "هذا الطلب موجود بالفعل في عرض سعر أو فاتورة مبدئية."
+    "This request is already on a quotation or a PI.": "هذا الطلب موجود بالفعل في عرض سعر أو فاتورة مبدئية.",
+    "All done": "اكتمل كل شيء",
+    "Cartons of this PI": "كراتين هذه الفاتورة المبدئية",
+    "Cartons per line": "الكراتين لكل بند",
+    "Not numbered yet": "لم يُرقَّم بعد",
+    "On order contracts": "في عقود الطلبات",
+    "Order status": "حالة الطلب",
+    "Ordered by the client": "ما طلبه العميل",
+    "{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.": "{1} خطوة واحدة في عقود طلباتها متأخرة.|[2,10] :count خطوات في عقود طلباتها متأخرة.|[11,*] :count خطوة في عقود طلباتها متأخرة.",
+    "{1} one late|[2,*] :count late": "{1} واحدة متأخرة|[2,*] :count متأخرة"
 }
