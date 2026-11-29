@@ -2791,5 +2791,10 @@
     "Order status": "订单状态",
     "Ordered by the client": "客户订购",
     "{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.": "{1} 其订货合同有 1 个步骤逾期。|[2,*] 其订货合同有 :count 个步骤逾期。",
-    "{1} one late|[2,*] :count late": "{1} 1 个逾期|[2,*] :count 个逾期"
+    "{1} one late|[2,*] :count late": "{1} 1 个逾期|[2,*] :count 个逾期",
+    "At the factory": "在工厂",
+    "Loads from": "装柜地点",
+    "Not decided yet": "尚未决定",
+    "Straight into the container at the factory, or first to one of MASDAR's warehouses (the list is on Lists & options).": "在工厂直接装柜，或先送到 MASDAR 的某个仓库（仓库列表在“列表与选项”中）。",
+    "Warehouses": "仓库"
 }

@@ -55,7 +55,7 @@ class SupplierOrderService
     }
 
     /** The header fields a person edits (the delivery date and merchandiser have their own writers). */
-    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'notes'];
+    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'notes', 'load_from'];
 
     public function __construct(private NumberingService $numbers) {}
 

@@ -2791,5 +2791,10 @@
     "Order status": "حالة الطلب",
     "Ordered by the client": "ما طلبه العميل",
     "{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.": "{1} خطوة واحدة في عقود طلباتها متأخرة.|[2,10] :count خطوات في عقود طلباتها متأخرة.|[11,*] :count خطوة في عقود طلباتها متأخرة.",
-    "{1} one late|[2,*] :count late": "{1} واحدة متأخرة|[2,*] :count متأخرة"
+    "{1} one late|[2,*] :count late": "{1} واحدة متأخرة|[2,*] :count متأخرة",
+    "At the factory": "في المصنع",
+    "Loads from": "يُحمَّل من",
+    "Not decided yet": "لم يُحدَّد بعد",
+    "Straight into the container at the factory, or first to one of MASDAR's warehouses (the list is on Lists & options).": "مباشرة إلى الحاوية في المصنع، أو أولاً إلى أحد مستودعات مصدر (القائمة في القوائم والخيارات).",
+    "Warehouses": "المستودعات"
 }

@@ -306,6 +306,8 @@
                 if ($seeSuppliers) {
                     $details[__('Order amount')] = new HtmlString('<span class="app-num">'.e(Quantity::money($total)).'</span> <span class="app-ltr">'.e($order->currency).'</span>');
                 }
+                // S5 1.7: where its goods load.
+                $details[__('Loads from')] = $order->loadFromLabel() ?? new HtmlString('<span class="text-muted">'.e(__('Not decided yet')).'</span>');
                 $details[__('Payment terms')] = $order->payment_terms ?: '—';
                 $details[__('Merchandiser')] = $order->merchandiser?->name ?? '—';
                 $details[__('Created by')] = new HtmlString(e($order->creator?->name).' · <span class="app-num">'.e($order->created_at?->format('Y-m-d')).'</span>');
@@ -334,7 +336,7 @@
                     @error('merchandiser_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                 </form>
 
-                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'notes'])) open @endif>
+                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'notes', 'load_from'])) open @endif>
                     <summary class="btn btn-sm btn-light"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit the order') }}</summary>
                     <form method="POST" action="{{ route('supplier-orders.update', $order) }}" class="row g-2 mt-2">
                         @csrf @method('PUT')
@@ -356,6 +358,17 @@
                                 @endforeach
                             </select>
                             @error('currency')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="load_from">{{ __('Loads from') }}</label>
+                            <select id="load_from" name="load_from" class="form-select form-select-sm @error('load_from') is-invalid @enderror" aria-describedby="load_from-help">
+                                <option value="">{{ __('Not decided yet') }}</option>
+                                @foreach(\App\Models\SupplierOrder::loadFromOptions() as $code => $label)
+                                    <option value="{{ $code }}" @selected(old('load_from', $order->load_from) === $code)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('load_from')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text" id="load_from-help">{{ __('Straight into the container at the factory, or first to one of MASDAR\'s warehouses (the list is on Lists & options).') }}</div>
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="payment_terms">{{ __('Payment terms') }}</label>

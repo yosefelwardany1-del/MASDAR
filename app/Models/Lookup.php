@@ -33,6 +33,7 @@ class Lookup extends Model
         'employee_document' => 'Employee documents',
         'leave_type' => 'Leave types',
         'pi_type' => 'PI types',
+        'warehouse' => 'Warehouses',
     ];
 
     protected $guarded = ['id'];

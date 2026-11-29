@@ -5,6 +5,7 @@
 @use('App\Services\SupplierOrders\Quantity')
 
 @section('content')
+<datalist id="warehouse-names">@foreach(\App\Models\Lookup::options('warehouse') as $name)<option value="{{ $name }}">@endforeach</datalist>
 @php
     $canRecord = auth()->user()->can('goods_receipts.edit');
     $results = ['pass' => __('Pass'), 'fail' => __('Fail'), 'pass_with_notes' => __('Pass with notes')];
@@ -141,7 +142,9 @@
                                     </div>
                                     <div class="col-12 col-md-6 col-lg-4">
                                         <label class="form-label" for="r{{ $line->id }}-location">{{ __('Location') }}</label>
-                                        <input id="r{{ $line->id }}-location" name="location" maxlength="120" class="form-control form-control-sm" value="{{ $isOpen ? old('location') : '' }}">
+                                        <input id="r{{ $line->id }}-location" name="location" maxlength="120" list="warehouse-names" class="form-control form-control-sm @if($isOpen) @error('location') is-invalid @enderror @endif"
+                                               value="{{ $isOpen ? old('location') : ($order?->load_from && $order->load_from !== 'factory' ? $order->loadFromLabel() : '') }}">
+                                        @if($isOpen)@error('location')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
                                     </div>
                                     <div class="col-12 col-md-6 col-lg-8">
                                         <label class="form-label" for="r{{ $line->id }}-note">{{ __('Note') }}</label>

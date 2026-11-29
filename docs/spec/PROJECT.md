@@ -569,7 +569,7 @@ administration keep their own sections.
 | 1.4 | Order contract | Order contracts (OC): the order with the factory and its bilingual contract (S6) | Built |
 | 1.5 | Goods received note — on the phone | Goods received (GRN); the screens work in a phone's browser | Built; S6: on computer, Android and iOS — an installable web app (Q-S5) |
 | 1.6 | Container list planning — what to load, a list to export | Container follow-up: what is loaded and how full | Partly: a planned list before loading is to build |
-| 1.7 | Warehouse — load from the factory or from preset warehouses | Goods in the warehouse (received, not loaded), the place as free text | Partly: the warehouse list and the choice are to build (Q-S6) |
+| 1.7 | Warehouse — load from the factory or from preset warehouses | Each order contract says where it loads: at the factory or from a warehouse on the list `warehouse` (Lists & options, empty until Q-S6); goods received suggest those warehouses; goods in the warehouse (received, not loaded) | Built; the warehouses themselves wait for Q-S6 |
 | 1.8 | Container packing list — updated on the phone, exported | Container follow-up: the packing list | Built |
 | 1.9 | Container commercial invoice — percentage model and sales model | Container follow-up: the commercial invoice, sales model | Partly: the percentage model is to build (Q-S3) |
 | 1.10 | Orders — every order's status for the managers | Each PI's page: its stage, order contracts and their steps, cartons ordered/on order/received/loaded per line, containers and ETA; the Order contracts board for every order | Built |

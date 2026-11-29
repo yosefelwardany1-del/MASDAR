@@ -320,6 +320,8 @@ class SupplierOrderController extends Controller
             $prefix.'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             $prefix.'payment_terms' => ['nullable', 'string', 'max:255'],
             $prefix.'notes' => ['nullable', 'string', 'max:5000'],
+            // S5 1.7: loads at the factory or from one of MASDAR's warehouses.
+            $prefix.'load_from' => ['nullable', 'string', Rule::in(array_keys(SupplierOrder::loadFromOptions()))],
         ];
     }
 
