@@ -116,6 +116,12 @@ class MasdarReferenceSeeder extends Seeder
             ['national_id', 'National ID card', 'البطاقة الشخصية', '身份证'], ['contract', 'Labour contract', 'عقد العمل', '劳动合同'],
             ['health_check', 'Health check', 'الفحص الطبي', '体检'], ['other', 'Other', 'أخرى', '其他'],
         ],
+        // The PI's types (S5 1.3; the 2026-11-23 meeting named these three). Editable.
+        'pi_type' => [
+            ['EXW', 'EXW — Ex works', 'EXW — تسليم أرض المصنع', 'EXW — 工厂交货'],
+            ['FOB', 'FOB — Free on board', 'FOB — التسليم على ظهر السفينة', 'FOB — 船上交货'],
+            ['CIF', 'CIF — Cost, insurance and freight', 'CIF — التكلفة والتأمين والشحن', 'CIF — 成本、保险加运费'],
+        ],
         // days_per_year: blank = not counted; paid: 0 = unpaid (payroll deducts the days).
         'leave_type' => [
             ['annual', 'Annual leave', 'إجازة سنوية', '年假', ['days_per_year' => 5, 'paid' => 1]],

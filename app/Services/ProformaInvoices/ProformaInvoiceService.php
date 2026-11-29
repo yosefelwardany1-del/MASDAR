@@ -3,6 +3,7 @@
 namespace App\Services\ProformaInvoices;
 
 use App\Models\BusinessSetting;
+use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\PiLine;
 use App\Models\Product;
@@ -35,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 class ProformaInvoiceService
 {
     /** Header fields a draft may change. */
-    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes'];
+    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes', 'pi_type', 'pi_type_place'];
 
     /** Line fields the screen writes (never the generated totals). */
     private const LINE = ['description', 'unit', 'cartons', 'qty_per_carton', 'unit_price', 'cbm_per_carton', 'kg_per_carton',
@@ -72,6 +73,9 @@ class ProformaInvoiceService
                 'deposit_percent' => $deposit,
                 'terms_text' => $settings->piTerms($deposit),
                 'notes' => $data['notes'] ?? null,
+                // The type starts as the business's default term when it is on the list (S5 1.3).
+                'pi_type' => $this->piType($data['pi_type'] ?? $settings->default_incoterm),
+                'pi_type_place' => filled($data['pi_type_place'] ?? null) ? trim((string) $data['pi_type_place']) : null,
                 'created_by' => $by->id,
             ]);
             AuditTrail::record('created', $pi, [], $this->headerValues($pi) + ['pi_number' => $pi->pi_number, 'revision' => 1]);
@@ -104,6 +108,12 @@ class ProformaInvoiceService
                 $data['currency'] = filled($data['currency']) ? strtoupper($data['currency']) : BusinessSetting::current()->pi_currency;
             }
             $data['terms_text'] = BusinessSetting::current()->piTerms($data['deposit_percent'] ?? $pi->deposit_percent);
+            if (array_key_exists('pi_type', $data)) {
+                $data['pi_type'] = $this->piType($data['pi_type']);
+            }
+            if (array_key_exists('pi_type_place', $data)) {
+                $data['pi_type_place'] = filled($data['pi_type_place']) ? trim((string) $data['pi_type_place']) : null;
+            }
 
             $old = $this->headerValues($pi);
             $pi->update($data);
@@ -221,6 +231,10 @@ class ProformaInvoiceService
             }
             if (! PiLine::query()->where('proforma_invoice_id', $pi->id)->exists()) {
                 throw ValidationException::withMessages(['pi' => __('Add at least one line before issuing the PI.')]);
+            }
+            // S5 1.3: a PI is EXW, FOB, CIF … (the list on Lists & options); it is issued with one.
+            if ($this->piType($pi->pi_type) === null) {
+                throw ValidationException::withMessages(['pi_type' => __('Choose the PI\'s type (EXW, FOB, CIF …) before issuing it.')]);
             }
 
             $previous = ProformaInvoice::query()->where('pi_number', $pi->pi_number)->where('is_current', true)
@@ -367,6 +381,7 @@ class ProformaInvoiceService
 
             $revision = ProformaInvoice::create(Arr::only($pi->getAttributes(), [
                 'pi_number', 'client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'terms_text', 'notes',
+                'pi_type', 'pi_type_place',
             ]) + [
                 'revision' => (int) ProformaInvoice::query()->where('pi_number', $pi->pi_number)->max('revision') + 1,
                 'is_current' => false,
@@ -550,6 +565,14 @@ class ProformaInvoiceService
     }
 
     /** @return array<string, mixed> */
+    /** A type on the pi_type list, or null (a PI may be a draft without one; it is issued with one). */
+    private function piType(mixed $code): ?string
+    {
+        $code = strtoupper(trim((string) $code));
+
+        return $code !== '' && array_key_exists($code, Lookup::options('pi_type')) ? $code : null;
+    }
+
     private function headerValues(ProformaInvoice $pi): array
     {
         return Arr::only($pi->getAttributes(), [...self::HEADER, 'terms_text']);

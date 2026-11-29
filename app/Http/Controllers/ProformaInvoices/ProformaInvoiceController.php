@@ -172,6 +172,9 @@ class ProformaInvoiceController extends Controller
             'po_date' => ['nullable', 'date'],
             'currency' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('currency')))],
             'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            // S5 1.3: EXW, FOB, CIF … and the place the term names.
+            'pi_type' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('pi_type')))],
+            'pi_type_place' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ], [
             'client_id.exists' => __('Pick one of your active clients.'),

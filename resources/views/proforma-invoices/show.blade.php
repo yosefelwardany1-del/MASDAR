@@ -301,6 +301,7 @@
         </dl>
         <dl class="app-doc-fields">
             <div><dt>{{ __('Currency') }}</dt><dd>{{ $pi->currency }}</dd></div>
+            <div><dt>{{ __('PI type') }}</dt><dd>@if($pi->pi_type)<span class="app-ltr fw-semibold">{{ $pi->pi_type }}</span>@if($pi->pi_type_place) {{ $pi->pi_type_place }}@endif @else<span class="text-danger">{{ __('Not chosen yet') }}</span>@endif</dd></div>
             <div><dt>{{ __('Deposit %') }}</dt><dd class="app-num">{{ $deposit }}%</dd></div>
         </dl>
     </div>

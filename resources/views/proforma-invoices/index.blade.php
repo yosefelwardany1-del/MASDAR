@@ -77,7 +77,7 @@
                     @endphp
                     <tr>
                         <td>
-                            <a href="{{ route('proforma-invoices.show', $pi) }}" class="app-doc-list__ref"><span class="app-ltr">{{ $pi->reference() }}</span></a>
+                            <a href="{{ route('proforma-invoices.show', $pi) }}" class="app-doc-list__ref"><span class="app-ltr">{{ $pi->reference() }}</span></a>@if($pi->pi_type) <span class="badge text-bg-light app-ltr" title="{{ __('PI type') }}">{{ $pi->pi_type }}</span>@endif
                         </td>
                         <td class="app-doc-list__client"><bdi>{{ $pi->client?->name }}</bdi>
                             @if($pi->client?->code)<div class="app-doc-list__sub app-num">{{ $pi->client->code }}</div>@endif</td>

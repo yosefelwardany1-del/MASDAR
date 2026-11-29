@@ -176,7 +176,10 @@ class QuotationService
                 throw ValidationException::withMessages(['quotation' => __('Only a sent or accepted quotation becomes a PI.')]);
             }
 
+            // The quotation's terms ("FOB Ningbo") give the PI its type and place (S5 1.3).
+            [$type, $place] = array_pad(preg_split('/\s+/', trim((string) $quotation->incoterm), 2), 2, null);
             $pi = $this->pis->createDraft(['client_id' => $quotation->client_id, 'currency' => $quotation->currency,
+                'pi_type' => $type, 'pi_type_place' => $place,
                 'notes' => 'From quotation '.$quotation->number.'.'], $by);
             foreach ($quotation->lines as $line) {
                 $this->pis->addLine($pi, array_filter([

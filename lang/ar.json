@@ -2754,5 +2754,12 @@
     "No PI is waiting for order contracts.": "لا توجد فاتورة مبدئية بانتظار عقود الطلبات.",
     "A confirmed PI is cancelled by a manager.": "الفاتورة المبدئية المؤكدة يلغيها المدير.",
     "Print the contract": "طباعة العقد",
-    "Terms of the order contract (English and Chinese)": "شروط عقد الطلب (بالإنجليزية والصينية)"
+    "Terms of the order contract (English and Chinese)": "شروط عقد الطلب (بالإنجليزية والصينية)",
+    "PI types": "أنواع الفواتير المبدئية",
+    "PI type": "نوع الفاتورة المبدئية",
+    "Named place": "المكان المحدد",
+    "e.g. Yiwu, Ningbo, Jebel Ali": "مثل: ييوو، نينغبو، جبل علي",
+    "What the price includes. A PI is issued with its type; the list is on Lists & options.": "ما يشمله السعر. تُصدر الفاتورة المبدئية بنوعها؛ والقائمة في القوائم والخيارات.",
+    "Choose the PI's type (EXW, FOB, CIF …) before issuing it.": "اختر نوع الفاتورة المبدئية (EXW أو FOB أو CIF …) قبل إصدارها.",
+    "Not chosen yet": "لم يُحدَّد بعد"
 }

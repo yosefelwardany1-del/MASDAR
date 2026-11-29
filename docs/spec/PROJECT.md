@@ -565,7 +565,7 @@ administration keep their own sections.
 | 0 | Dashboard — overview, KPIs, alerts, performance | Home (alerts) and Analysis | Built; KPI tiles on Home may be added |
 | 1.1 | Request for quote — images and quantities from the customer, in chat groups or as an RFQ | Factory quotes: a request with its quantities and photos; the AI draft reads a pasted message | Partly: nothing is taken from chat groups (Q-S4) |
 | 1.2 | Factory quote | Factory quotes: the factories' quotes compared, one chosen | Built |
-| 1.3 | Proforma invoice — "PIs are of different types" | Proforma invoices (PI); a PI is the factory quote plus MASDAR's margin and costs (S6) | Types EXW, FOB, CIF (S6) to build |
+| 1.3 | Proforma invoice — "PIs are of different types" | Proforma invoices (PI); a PI is the factory quote plus MASDAR's margin and costs (S6) | Built: each PI has a type from the list `pi_type` (EXW, FOB, CIF) and the place it names; it is issued with one and keeps it (trigger); the PI prints "TERMS: FOB Ningbo" |
 | 1.4 | Order contract | Order contracts (OC): the order with the factory and its bilingual contract (S6) | Built |
 | 1.5 | Goods received note — on the phone | Goods received (GRN); the screens work in a phone's browser | Built; S6: on computer, Android and iOS — an installable web app (Q-S5) |
 | 1.6 | Container list planning — what to load, a list to export | Container follow-up: what is loaded and how full | Partly: a planned list before loading is to build |

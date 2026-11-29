@@ -2754,5 +2754,12 @@
     "No PI is waiting for order contracts.": "没有等待订货合同的形式发票。",
     "A confirmed PI is cancelled by a manager.": "已确认的形式发票由经理取消。",
     "Print the contract": "打印合同",
-    "Terms of the order contract (English and Chinese)": "订货合同条款（英文及中文）"
+    "Terms of the order contract (English and Chinese)": "订货合同条款（英文及中文）",
+    "PI types": "形式发票类型",
+    "PI type": "形式发票类型",
+    "Named place": "指定地点",
+    "e.g. Yiwu, Ningbo, Jebel Ali": "例如：义乌、宁波、杰贝阿里",
+    "What the price includes. A PI is issued with its type; the list is on Lists & options.": "价格包含的内容。形式发票须选定类型后才能开出；类型列表在“列表与选项”中。",
+    "Choose the PI's type (EXW, FOB, CIF …) before issuing it.": "开出前请选择形式发票类型（EXW、FOB、CIF……）。",
+    "Not chosen yet": "尚未选择"
 }

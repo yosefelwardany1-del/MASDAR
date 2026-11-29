@@ -23,6 +23,7 @@ class ProformaInvoiceFactory extends Factory
             'client_id' => Party::factory()->client(),
             'currency' => 'USD',
             'deposit_percent' => 30,
+            'pi_type' => 'FOB',
             'created_by' => User::factory(),
         ];
     }

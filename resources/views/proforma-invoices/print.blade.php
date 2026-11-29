@@ -77,6 +77,7 @@
         <div class="right">
             <div class="row"><b>PO NO:</b> {{ $pi->po_number }}</div>
             <div class="row"><b>PO DATE:</b> {{ $pi->po_date?->format('Y-m-d') }}</div>
+            @if($pi->pi_type)<div class="row"><b>TERMS:</b> {{ trim($pi->pi_type.' '.$pi->pi_type_place) }}</div>@endif
         </div>
     </div>
 
