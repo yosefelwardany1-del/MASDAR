@@ -2758,5 +2758,8 @@
     "This file is bigger than the :max MB limit.": "هذا الملف أكبر من الحد المسموح به وهو :max ميغابايت.",
     "This file could not be uploaded. Try again.": "تعذر رفع هذا الملف. حاول مرة أخرى.",
     "Choose the statuses from the list.": "اختر الحالات من القائمة.",
-    "{1} One amount is not a number we can save: it is marked below. Nothing was saved.|[2,*] :count amounts are not numbers we can save: they are marked below. Nothing was saved.": "{1} أحد المبالغ ليس رقماً يمكن حفظه: وهو محدد أدناه. لم يُحفظ شيء.|[2,10] :count مبالغ ليست أرقاماً يمكن حفظها: وهي محددة أدناه. لم يُحفظ شيء.|[11,*] :count مبلغاً ليست أرقاماً يمكن حفظها: وهي محددة أدناه. لم يُحفظ شيء."
+    "{1} One amount is not a number we can save: it is marked below. Nothing was saved.|[2,*] :count amounts are not numbers we can save: they are marked below. Nothing was saved.": "{1} أحد المبالغ ليس رقماً يمكن حفظه: وهو محدد أدناه. لم يُحفظ شيء.|[2,10] :count مبالغ ليست أرقاماً يمكن حفظها: وهي محددة أدناه. لم يُحفظ شيء.|[11,*] :count مبلغاً ليست أرقاماً يمكن حفظها: وهي محددة أدناه. لم يُحفظ شيء.",
+    "Dashboard": "لوحة التحكم",
+    "Marketing & development": "التسويق والتطوير",
+    "Customers, suppliers & shipping agents": "العملاء والموردون ووكلاء الشحن"
 }

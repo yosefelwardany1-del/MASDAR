@@ -12,64 +12,42 @@
 */
 
 return [
+    // Section 0 · Dashboard (S5): the overview, alerts and performance.
     'home' => [
         'label' => 'Home',
         'route' => 'dashboard',
-        'group' => 'overview',
+        'group' => 'dashboard',
         'icon' => 'bi-house-door',
         'levels' => [],
         'signed_in' => true,
     ],
-
-    // CRM: the three interaction points (spec §5.1) and the follow-up log.
-    // The CRM itself: its home, the pipeline, every contact, the follow-up tasks.
-    'crm' => [
-        'label' => 'CRM',
-        'route' => 'crm.index',
-        'group' => 'crm',
-        'icon' => 'bi-bullseye',
-        'levels' => ['view', 'edit'],
-        'active' => ['crm.*'],
-        'signed_in' => false,
-    ],
-    'clients' => [
-        'label' => 'Clients',
-        'route' => 'clients.index',
-        'group' => 'crm',
-        'icon' => 'bi-person-badge',
-        'levels' => ['view', 'edit'],
-        'signed_in' => false,
-    ],
-    'suppliers' => [
-        'label' => 'Suppliers',
-        'route' => 'suppliers.index',
-        'group' => 'crm',
-        'icon' => 'bi-shop',
-        'levels' => ['view', 'edit'],
-        'signed_in' => false,
-    ],
-    'shipping_companies' => [
-        'label' => 'Shipping companies',
-        'route' => 'shipping-companies.index',
-        'group' => 'crm',
-        'icon' => 'bi-truck',
-        'levels' => ['view', 'edit'],
+    'analytics' => [
+        'label' => 'Analysis',
+        'route' => 'analytics.index',
+        'group' => 'dashboard',
+        'icon' => 'bi-bar-chart-line',
+        'levels' => ['view'],
+        'active' => ['analytics.*'],
         'signed_in' => false,
     ],
 
-    // Sales: products and the Proforma Invoice (spec §5.2).
-    'products' => [
-        'label' => 'Products',
-        'route' => 'products.index',
-        'group' => 'sales',
-        'icon' => 'bi-box-seam',
+    // Section 1 · Operations (S5): request and factory quote, PI, order contract, goods received,
+    // the container (planning, packing list, commercial invoice), the orders. Quotations, service
+    // invoices and claims sit here until MASDAR says whether to keep them (spec Q-S8).
+    // Factory quotes compared before quoting the client (spec §5.8); names factories' prices.
+    'sourcing' => [
+        'label' => 'Factory quotes',
+        'route' => 'sourcing.index',
+        'group' => 'operations',
+        'icon' => 'bi-ui-checks-grid',
         'levels' => ['view', 'edit'],
+        'active' => ['sourcing.*'],
         'signed_in' => false,
     ],
     'quotations' => [
         'label' => 'Quotations',
         'route' => 'quotations.index',
-        'group' => 'sales',
+        'group' => 'operations',
         'icon' => 'bi-chat-square-quote',
         'levels' => ['view', 'edit'],
         'active' => ['quotations.*'],
@@ -78,55 +56,11 @@ return [
     'proforma_invoices' => [
         'label' => 'Sales orders (PI)',
         'route' => 'proforma-invoices.index',
-        'group' => 'sales',
+        'group' => 'operations',
         'icon' => 'bi-receipt',
         'levels' => ['view', 'edit', 'approve'],
         'signed_in' => false,
     ],
-
-    // Factory quotes compared before quoting the client (spec §5.8); names factories' prices.
-    'sourcing' => [
-        'label' => 'Factory quotes',
-        'route' => 'sourcing.index',
-        'group' => 'sales',
-        'icon' => 'bi-ui-checks-grid',
-        'levels' => ['view', 'edit'],
-        'active' => ['sourcing.*'],
-        'signed_in' => false,
-    ],
-    // Sales and purchase analysis (spec §5.8).
-    'analytics' => [
-        'label' => 'Analysis',
-        'route' => 'analytics.index',
-        'group' => 'overview',
-        'icon' => 'bi-bar-chart-line',
-        'levels' => ['view'],
-        'active' => ['analytics.*'],
-        'signed_in' => false,
-    ],
-
-    // Samples followed from the factory to the client's answer (spec §5.8).
-    'samples' => [
-        'label' => 'Samples',
-        'route' => 'samples.index',
-        'group' => 'sales',
-        'icon' => 'bi-gift',
-        'levels' => ['view', 'edit'],
-        'active' => ['samples.*'],
-        'signed_in' => false,
-    ],
-    // Commission, inspection, freight recharged: invoices besides goods (spec §5.8).
-    'service_invoices' => [
-        'label' => 'Service invoices',
-        'route' => 'service-invoices.index',
-        'group' => 'sales',
-        'icon' => 'bi-receipt',
-        'levels' => ['view', 'edit', 'approve'],
-        'active' => ['service-invoices.*'],
-        'signed_in' => false,
-    ],
-
-    // Operations: the two follow-ups (spec §5.3–§5.5).
     'supplier_orders' => [
         'label' => 'Purchase orders',
         'route' => 'supplier-orders.index',
@@ -154,7 +88,16 @@ return [
         'active' => ['containers.*', 'shipments.*'],
         'signed_in' => false,
     ],
-
+    // Commission, inspection, freight recharged: invoices besides goods (spec §5.8).
+    'service_invoices' => [
+        'label' => 'Service invoices',
+        'route' => 'service-invoices.index',
+        'group' => 'operations',
+        'icon' => 'bi-receipt',
+        'levels' => ['view', 'edit', 'approve'],
+        'active' => ['service-invoices.*'],
+        'signed_in' => false,
+    ],
     // Quality claims with factories and clients, settled by credit and debit notes (spec §5.8).
     'claims' => [
         'label' => 'Claims & notes',
@@ -166,20 +109,56 @@ return [
         'signed_in' => false,
     ],
 
-    // Finance (spec §5.6).
+    // Section 2 (S5): customers, suppliers and shipping agents — their orders, containers and money.
+    'clients' => [
+        'label' => 'Clients',
+        'route' => 'clients.index',
+        'group' => 'parties',
+        'icon' => 'bi-person-badge',
+        'levels' => ['view', 'edit'],
+        'signed_in' => false,
+    ],
+    'suppliers' => [
+        'label' => 'Suppliers',
+        'route' => 'suppliers.index',
+        'group' => 'parties',
+        'icon' => 'bi-shop',
+        'levels' => ['view', 'edit'],
+        'signed_in' => false,
+    ],
+    'shipping_companies' => [
+        'label' => 'Shipping companies',
+        'route' => 'shipping-companies.index',
+        'group' => 'parties',
+        'icon' => 'bi-truck',
+        'levels' => ['view', 'edit'],
+        'signed_in' => false,
+    ],
+
+    // Section 3 · Accounting (S5): banks, the chart of accounts, manual journals, payables and
+    // receivables. Expense claims, budgets, fixed assets and profit sit here until Q-S8.
     'payments' => [
         'label' => 'Payments',
         'route' => 'payments.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-cash-coin',
         'levels' => ['view', 'edit', 'approve'],
         'active' => ['payments.*', 'money-accounts.*', 'fx-rates.*'],
         'signed_in' => false,
     ],
+    'bank_reconciliation' => [
+        'label' => 'Bank reconciliation',
+        'route' => 'bank-reconciliation.index',
+        'group' => 'accounting',
+        'icon' => 'bi-bank2',
+        'levels' => ['view', 'edit'],
+        'active' => ['bank-reconciliation.*'],
+        'signed_in' => false,
+    ],
     'accounting' => [
         'label' => 'Accounting',
         'route' => 'accounting.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-journal-bookmark',
         'levels' => ['view', 'edit', 'approve'],
         'active' => ['accounting.*'],
@@ -188,27 +167,16 @@ return [
     'finance_reports' => [
         'label' => 'Financial reports',
         'route' => 'finance-reports.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-graph-up',
         'levels' => ['view'],
         'active' => ['finance-reports.*'],
         'signed_in' => false,
     ],
-
-    // Batch C (spec §5.8): what complete books need.
-    'bank_reconciliation' => [
-        'label' => 'Bank reconciliation',
-        'route' => 'bank-reconciliation.index',
-        'group' => 'finance',
-        'icon' => 'bi-bank2',
-        'levels' => ['view', 'edit'],
-        'active' => ['bank-reconciliation.*'],
-        'signed_in' => false,
-    ],
     'expense_claims' => [
         'label' => 'Expense claims',
         'route' => 'expense-claims.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-receipt-cutoff',
         'levels' => ['view', 'edit', 'approve'],
         'active' => ['expense-claims.*'],
@@ -217,7 +185,7 @@ return [
     'budgets' => [
         'label' => 'Budgets',
         'route' => 'budgets.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-clipboard-data',
         'levels' => ['view', 'edit'],
         'active' => ['budgets.*'],
@@ -226,25 +194,53 @@ return [
     'fixed_assets' => [
         'label' => 'Fixed assets',
         'route' => 'fixed-assets.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-pc-display',
         'levels' => ['view', 'edit'],
         'active' => ['fixed-assets.*'],
         'signed_in' => false,
     ],
-
     // Profit per sales order and per container (spec §5.8); names factories' prices.
     'profit' => [
         'label' => 'Profit',
         'route' => 'profit.index',
-        'group' => 'finance',
+        'group' => 'accounting',
         'icon' => 'bi-graph-up-arrow',
         'levels' => ['view'],
         'active' => ['profit.*'],
         'signed_in' => false,
     ],
 
-    // HR (spec §5.7): the employee file, leave and attendance, payroll.
+    // Section 4 · Marketing & development (S5): the CRM, products and sourcing.
+    'crm' => [
+        'label' => 'CRM',
+        'route' => 'crm.index',
+        'group' => 'marketing',
+        'icon' => 'bi-bullseye',
+        'levels' => ['view', 'edit'],
+        'active' => ['crm.*'],
+        'signed_in' => false,
+    ],
+    'products' => [
+        'label' => 'Products',
+        'route' => 'products.index',
+        'group' => 'marketing',
+        'icon' => 'bi-box-seam',
+        'levels' => ['view', 'edit'],
+        'signed_in' => false,
+    ],
+    // Samples followed from the factory to the client's answer (spec §5.8).
+    'samples' => [
+        'label' => 'Samples',
+        'route' => 'samples.index',
+        'group' => 'marketing',
+        'icon' => 'bi-gift',
+        'levels' => ['view', 'edit'],
+        'active' => ['samples.*'],
+        'signed_in' => false,
+    ],
+
+    // HR (spec §5.7): not in S5's list; its own section until Q-S8.
     'employees' => [
         'label' => 'Employees',
         'route' => 'employees.index',
@@ -273,7 +269,7 @@ return [
         'signed_in' => false,
     ],
 
-    // Administration.
+    // Administration: users, roles, settings, the audit log, import and export.
     'configuration' => [
         'label' => 'Lists & options',
         'route' => 'configuration.index',

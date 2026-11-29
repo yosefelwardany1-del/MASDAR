@@ -5,7 +5,8 @@
 
     $user = auth()->user();
     $setting = \App\Models\Setting::current();
-    $groupLabels = ['overview' => __('Overview'), 'crm' => __('CRM'), 'sales' => __('Sales'), 'operations' => __('Operations'), 'finance' => __('Finance'), 'hr' => __('HR'), 'admin' => __('Administration')];
+    // The menu's sections, in MASDAR's structure (spec §5.9, S5).
+    $groupLabels = ['dashboard' => __('Dashboard'), 'operations' => __('Operations'), 'parties' => __('Customers, suppliers & shipping agents'), 'accounting' => __('Accounting'), 'marketing' => __('Marketing & development'), 'hr' => __('HR'), 'admin' => __('Administration')];
     $sections = collect(Screens::visibleFor($user))->groupBy('group');
     $link = fn (array $item) => Route::has($item['route']) ? route($item['route']) : '#';
     $isActive = fn (array $item) => request()->routeIs($item['route'], Str::beforeLast($item['route'], '.').'.*', ...($item['active'] ?? []));
@@ -56,7 +57,7 @@
     <header id="app-topbar">
         <button type="button" class="app-iconbtn d-lg-none" data-app-sidebar-toggle aria-label="{{ __('Menu') }}" aria-controls="app-sidebar"><i class="bi bi-list"></i></button>
         <div class="d-flex align-items-center gap-2 min-w-0">
-            @if($current && $current['group'] !== 'overview')
+            @if($current && $current['group'] !== 'dashboard')
                 <span class="app-topbar__crumb d-none d-md-inline">{{ $groupLabels[$current['group']] ?? '' }}</span>
                 <i class="bi {{ $rtl ? 'bi-chevron-left' : 'bi-chevron-right' }} d-none d-md-inline" aria-hidden="true"></i>
             @endif

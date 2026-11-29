@@ -22,6 +22,7 @@ Sources this draft is built from:
 | S2 | MASDAR's "Orders management, observation, and evaluation sheet (订单管理，观察，评估表)" (PDF) | The supplier order and its follow-up steps |
 | S3 | MASDAR's phase-1 note (quoted in §2) | Scope: ERP and CRM in one; clients, suppliers, shipping companies; order and container follow-up; a chart of accounts that fits China |
 | S4 | Public Hong Kong company records (aggregator sites, not the official registry) | Legal form, incorporation date, registered office |
+| S5 | MASDAR's "AI ERP System Structure Suggestion" (PDF, received 2026-11-29) | The system's sections and their order: Dashboard; Operations; customers, suppliers and shipping agents; Accounting; Marketing & Development (§5.9) |
 
 ## 1. Invariants
 
@@ -551,6 +552,44 @@ turned into a PI — all in the book currency, each document at the rate of its 
 a rate is left out and said). Sales limited to their own clients see theirs; purchases need
 supplier prices to be visible.
 
+### 5.9 The system's structure (S5)
+
+MASDAR sent the structure it wants the system arranged in (S5). The menu follows it: its five
+sections, in its order, each screen under the section that holds it. What MASDAR's list does not
+name sits under the nearest section until MASDAR says whether to keep it (Q-S8); HR and
+administration keep their own sections.
+
+| S5 | Item | Where it is in the system | State |
+|---|---|---|---|
+| 0 | Dashboard — overview, KPIs, alerts, performance | Home (alerts) and Analysis | Built; KPI tiles on Home may be added |
+| 1.1 | Request for quote — images and quantities from the customer, in chat groups or as an RFQ | Factory quotes: a request with its quantities and photos; the AI draft reads a pasted message | Partly: nothing is taken from chat groups (Q-S4) |
+| 1.2 | Factory quote | Factory quotes: the factories' quotes compared, one chosen | Built |
+| 1.3 | Proforma invoice — "PIs are of different types" | Sales orders (PI): one kind of PI | OPEN: the types (Q-S1) |
+| 1.4 | Order contract | Purchase orders: the bilingual purchase contract with the factory | Built if it is the factory's contract (Q-S2) |
+| 1.5 | Goods received note — on the phone | Goods receipt & inspection; the screens work in a phone's browser | Built; an installed app is OPEN (Q-S5) |
+| 1.6 | Container list planning — what to load, a list to export | Container follow-up: what is loaded and how full | Partly: a planned list before loading is to build |
+| 1.7 | Warehouse — load from the factory or from preset warehouses | Goods in the warehouse (received, not loaded), the place as free text | Partly: the warehouse list and the choice are to build (Q-S6) |
+| 1.8 | Container packing list — updated on the phone, exported | Container follow-up: the packing list | Built |
+| 1.9 | Container commercial invoice — percentage model and sales model | Container follow-up: the commercial invoice, sales model | Partly: the percentage model is to build (Q-S3) |
+| 1.10 | Orders — every order's status for the managers | Sales orders (PI) and the Purchase orders board | Partly: one page per order's status may be added |
+| 2.1–2.3 | Customers, suppliers, shipping agents — orders, containers, finance, chat | Clients, Suppliers, Shipping companies: documents, money and the CRM log on each page | Built; chat is OPEN (Q-S4) |
+| 3.1 | Banks | Payments (money accounts, exchange rates) and Bank reconciliation | Built |
+| 3.2 | Chart of accounts | Accounting | Built |
+| 3.3 | Manual journals | Accounting → Journal | Built |
+| 3.4–3.5 | Accounts payable, accounts receivable | Financial reports: ageing; each party's money on its page | Built as reports |
+| 4.1 | CRM | CRM | Built |
+| 4.2 | Products & sourcing | Products, Samples (factory quotes are under Operations, as in 1.2) | Built |
+| 4.3 | Marketing | — | OPEN (Q-S7) |
+| 4.4 | AI development | AI drafts: quotation lines from a client's message, translation to Chinese | Partly; the rest is OPEN (Q-S7) |
+
+Under the nearest section until Q-S8: Quotations and Service invoices and Claims & notes
+(Operations), Expense claims, Budgets, Fixed assets and Profit (Accounting). The client portal is
+a switch, off.
+
+S5's "percentage model" next to the "sales model" reads as MASDAR working both as an agent paid a
+percentage and as a trader (Q-A2): it changes how a container is invoiced and posted, so it waits
+for Q-S3.
+
 ## 6. Roles and permissions
 
 OPEN — proposed roles, from the jobs S2 and S3 imply. They replace the starter's `supervisor`
@@ -698,6 +737,14 @@ Grouped by the sub-project they block (§10); the first group is needed first.
 | Q-H3 | Social insurance and housing fund: are staff enrolled (foreign staff too)? The rates and the contribution bases for Yiwu | MASDAR's accountant or payroll agent | 7 |
 | Q-H4 | Individual income tax: who computes it today; any staff paid from Hong Kong (MPF)? | MASDAR's accountant | 7 |
 | Q-H5 | Pay day; paid from which account; overtime rules; how payslips reach staff | MASDAR | 7 |
+| Q-S1 | S5 1.3: which types of PI are there, and what differs between them (layout, terms, numbering, who may issue)? | MASDAR | §5.9 |
+| Q-S2 | S5 1.4: is the order contract the contract with the factory (built) or with the customer? | MASDAR | §5.9 |
+| Q-S3 | S5 1.9: the percentage model — a percentage of what, shown how on the commercial invoice, and chosen per client, per order or per container? (answers Q-A2) | MASDAR and its accountant | §5.9 |
+| Q-S4 | S5 1.1, 2: "chat" — messages between staff inside the system, or each customer's WhatsApp/WeChat group linked to its record? | MASDAR | §5.9 |
+| Q-S5 | S5 1.5, 1.8: is a screen that works on the phone enough, or an app from the app store? | MASDAR | §5.9 |
+| Q-S6 | S5 1.7: the preset warehouses; who decides between loading from the factory and from a warehouse, and when | MASDAR | §5.9 |
+| Q-S7 | S5 4.3, 4.4: what Marketing and AI development should do | MASDAR | §5.9 |
+| Q-S8 | The screens S5 does not name (Quotations, Service invoices, Claims & notes, Expense claims, Budgets, Fixed assets, Profit, HR, the client portal): keep them, or hide them for now? | MASDAR | §5.9 |
 
 ## 12. Readings
 
@@ -755,3 +802,4 @@ Decisions settled during the build from this spec (marked `INFERRED`) or with th
 | 2026-11-19 | INFERRED | B29: the account a payment is for fits its kind: expense accounts for an expense; income, liability or equity for other money in; asset, liability or equity for other money out (Lists & options). A money account's own ledger account is never offered. A manual entry with every line on one account is refused, unless its lines are on two parties of that account. |
 | 2026-11-19 | INFERRED | B31: notifications are kept as text keys and shown in each reader's language. Laravel's own messages in Arabic and Chinese leave out the field's English name, as each is shown next to its field. |
 | 2026-11-19 | INFERRED | B32: the financial year starts on the 1st of a month set on Lists & options, January until MASDAR's accountant says (Q-A4). The balance sheet and "year to date" reports follow it. Server setup details are shown to the system administrator only. |
+| 2026-11-29 | DECIDED | The menu follows S5: Dashboard; Operations; Customers, suppliers & shipping agents; Accounting; Marketing & development — then HR and Administration. Screens S5 does not name sit under the nearest section until Q-S8. Screen names stay as they are ("Clients", "Shipping companies") until MASDAR asks for S5's words. |

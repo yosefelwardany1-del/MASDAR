@@ -104,7 +104,10 @@ Single company: there is no multi-company layer (a guard test fails on a `compan
 
 - `config/screens.php` is the ONE screen registry. Each screen has a key, an English label
   (shown through `__()`), route, sidebar group, icon and its levels. It drives the sidebar AND
-  the permissions.
+  the permissions. Its order and groups follow the structure MASDAR sent (spec §5.9, S5): Dashboard,
+  Operations, Customers/suppliers/shipping agents (`parties`), Accounting, Marketing &
+  development, then HR and Administration; `MenuStructureTest` holds it. A new screen goes under
+  the S5 section that holds it.
 - Permissions are `{screen}.{level}`, levels cumulative: `view` ⊂ `edit` ⊂ `approve`
   (`App\Security\Screens::grantsFor`). Screens marked `signed_in` need sign-in only.
 - MASDAR's roles (`App\Security\Roles`, spec §6): `manager` (every screen), `sales`,
