@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', __('New supplier orders'))
+@section('title', __('New order contracts'))
 
 @use('App\Services\SupplierOrders\Quantity')
 
 @section('content')
-<x-page-header :title="__('New supplier orders from :pi', ['pi' => $pi->reference()])"
-               :subtitle="__('One supplier order is made per supplier. Lines are grouped by the supplier planned on the PI; pick another supplier for a group if needed.')"
+<x-page-header :title="__('New order contracts from :pi', ['pi' => $pi->reference()])"
+               :subtitle="__('One order contract is made per supplier. Lines are grouped by the supplier planned on the PI; pick another supplier for a group if needed.')"
                :back="route('supplier-orders.index')" :back-label="__('Back to the board')">
     <x-slot:meta>
         <span class="app-pill"><i class="bi bi-person" aria-hidden="true"></i>{{ __('Client') }}: <bdi>{{ $pi->client?->name }}</bdi></span>
@@ -17,7 +17,7 @@
 
 @if($groups->isEmpty())
     <div class="app-card">
-        <x-empty icon="check2-all" :title="__('Every line of this PI is already on a supplier order.')">
+        <x-empty icon="check2-all" :title="__('Every line of this PI is already on an order contract.')">
             <x-slot:action><a href="{{ route('supplier-orders.index') }}" class="btn btn-light btn-sm">{{ __('Back to the board') }}</a></x-slot:action>
         </x-empty>
     </div>
@@ -134,7 +134,7 @@
         </x-section>
     @endforeach
     <div class="app-fu-form__actions">
-        <button class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('Create supplier orders') }}</button>
+        <button class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('Create order contracts') }}</button>
         <a href="{{ route('supplier-orders.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
     </div>
 </form>

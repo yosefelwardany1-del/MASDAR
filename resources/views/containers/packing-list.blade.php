@@ -55,7 +55,7 @@
     <div><span>Port of discharge</span>{{ $pod ?: '—' }}</div>
     <div><span>ETD</span>{{ $shipment->etd?->format('d M Y') ?? '—' }}</div>
     <div><span>ETA</span>{{ $shipment->eta?->format('d M Y') ?? '—' }}</div>
-    <div><span>Shipping company</span>{{ $shippingCompany ?: '—' }}</div>
+    <div><span>Shipping agent</span>{{ $shippingCompany ?: '—' }}</div>
     <div><span>Date</span>{{ now()->format('d M Y') }}</div>
 </div>
 
@@ -87,8 +87,8 @@
     <tr>
         <td colspan="4">TOTAL</td>
         <td class="n">{{ $num($totals->cartons) }}</td>
-        <td class="n">{{ $num($totals->qty) }}</td>
-        <td></td>
+        <td class="n">{{ $totals->qty !== null ? $num($totals->qty) : '' }}</td>
+        <td>{{ strtoupper((string) $totals->unit) }}</td>
         <td class="n">{{ $num($totals->cbm) }}</td>
         <td class="n">{{ $num($totals->kg) }}</td>
     </tr>

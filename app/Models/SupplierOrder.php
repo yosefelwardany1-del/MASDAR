@@ -108,4 +108,20 @@ class SupplierOrder extends Model
 
         return $this->delivery_date;
     }
+
+    /** S5 1.7: where its goods load — "At the factory", a warehouse's name, or null when not decided. */
+    public function loadFromLabel(): ?string
+    {
+        return match ($this->load_from) {
+            null => null,
+            'factory' => __('At the factory'),
+            default => Lookup::label('warehouse', $this->load_from),
+        };
+    }
+
+    /** @return array<string, string> the choices: the factory, then each warehouse on the list */
+    public static function loadFromOptions(): array
+    {
+        return ['factory' => __('At the factory')] + Lookup::options('warehouse');
+    }
 }

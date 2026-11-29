@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Security\Roles;
 use App\Services\Dashboard\AttentionQueries;
+use App\Services\Dashboard\PerformanceQueries;
 use App\Support\Access\Visibility;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ class DashboardController extends Controller
             // HR (spec §5.7): documents for those who keep the employee file, leave for those who decide it.
             'documents' => $user->can('employees.edit') ? $attention->expiringDocuments(10) : collect(),
             'pendingLeave' => $user->can('leave.approve') ? $attention->pendingLeave(10)->reject(fn ($r) => $r->employee?->user_id === $user->id)->values() : collect(),
+            // S5 section 0: business performance, for those who see the analysis.
+            'performance' => $user->can('analytics.view') ? app(PerformanceQueries::class)->for($user) : null,
             'seesOrders' => $seesOrders,
             'seesContainers' => $seesContainers,
         ]);

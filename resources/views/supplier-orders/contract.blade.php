@@ -1,4 +1,4 @@
-{{-- The purchase contract (采购合同) for the factory: English with Chinese, MASDAR as the buyer,
+{{-- The order contract (订货合同, S5's OC) for the factory: English with Chinese, MASDAR as the buyer,
      the factory's own prices. It never shows a client's name or MASDAR's selling price.
      Standalone and self-contained, like the printed PI. --}}
 @php
@@ -20,7 +20,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Purchase contract {{ $order->number }}</title>
+    <title>Order contract {{ $order->number }}</title>
     <style>
         @page { size: A4; margin: 10mm; }
         * { box-sizing: border-box; }
@@ -73,7 +73,7 @@
         <div class="co"><b>{{ $companyName }}</b>{{ $address }}<br>{{ $phone }}</div>
     </div>
 
-    <h1>PURCHASE CONTRACT <span class="zh">采购合同</span></h1>
+    <h1>ORDER CONTRACT <span class="zh">订货合同</span></h1>
     <div class="sub">No. 合同编号: <b>{{ $order->number }}</b> &nbsp;·&nbsp; Date 日期: <b>{{ ($order->confirmation_date ?? $order->created_at)?->format('Y-m-d') }}</b></div>
 
     <div class="parties">

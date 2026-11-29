@@ -5,7 +5,7 @@
 @php $plain = fn ($v) => rtrim(rtrim((string) $v, '0'), '.') ?: '0'; @endphp
 
 @section('content')
-<x-page-header :title="__('In the warehouse')" :back="route('goods-receipts.index')" :back-label="__('Goods receipt & inspection')"
+<x-page-header :title="__('In the warehouse')" :back="route('goods-receipts.index')" :back-label="__('Goods received (GRN)')"
                :subtitle="__('Goods received from the factories and not loaded yet: what waits in Yiwu, for whom, and for how long.')" />
 
 <div class="row g-3 mb-4 app-kpis">

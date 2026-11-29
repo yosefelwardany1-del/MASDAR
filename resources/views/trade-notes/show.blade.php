@@ -48,7 +48,7 @@
                 <x-detail-list :cols="2" :items="array_filter([
                     ($note->isCredit() ? __('Client') : __('Factory')) => $note->party?->name,
                     __('PI') => $note->proformaInvoice?->reference(),
-                    __('Purchase order') => $note->supplierOrder?->number,
+                    __('Order contract') => $note->supplierOrder?->number,
                     __('Claim') => $note->claim ? new \Illuminate\Support\HtmlString('<a class=\'app-ltr\' href=\''.e(route('claims.show', $note->claim)).'\'>'.e($note->claim->number).'</a>') : null,
                     __('Date') => $note->issued_on?->format('Y-m-d'),
                     __('Issued by') => $note->issuer?->name,

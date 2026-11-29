@@ -5,7 +5,7 @@
 <x-section :title="__('Carrier and booking')" icon="building">
     <div class="row g-3">
         <div class="col-md-6">
-            <label class="form-label" for="sh-company">{{ __('Shipping company') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
+            <label class="form-label" for="sh-company">{{ __('Shipping agent') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
             <select id="sh-company" name="shipping_company_id" class="form-select {{ $field('shipping_company_id') }}" required>
                 <option value="">{{ __('Choose…') }}</option>
                 @foreach($companies as $company)

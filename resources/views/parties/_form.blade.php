@@ -19,6 +19,10 @@
             <label class="form-label" for="f-name">{{ __('Name (English)') }} {!! $req !!}</label>
             <input type="text" name="name" id="f-name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $party?->name) }}" maxlength="200" required>
             @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            @if(session('same_name'))
+            <div class="mt-1 small"><a href="{{ session('same_name')['url'] }}" target="_blank" rel="noopener">{{ __('Open :record', ['record' => session('same_name')['label']]) }}</a></div>
+            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="save_anyway" id="save_anyway" value="1"><label class="form-check-label" for="save_anyway">{{ __('Save anyway') }}</label></div>
+            @endif
         </div>
         <div class="col-md-6">
             <label class="form-label" for="f-name_local">{{ __('Name in Chinese or Arabic') }}</label>
@@ -132,10 +136,10 @@
 
 @if($section(PartyKind::Shipping) !== null)
     <fieldset class="app-docform__section {{ $section(PartyKind::Shipping) }}" data-kind-section="shipping">
-        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping company details') }}</legend>
+        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping agent details') }}</legend>
         <div class="row g-3">
             <div class="col-md-6">
-                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping company'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
+                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping agent'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="tracking_url_template">{{ __('Tracking address') }}</label>

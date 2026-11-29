@@ -77,6 +77,9 @@
         @if(Gate::allows('profit.view') && \App\Support\Access\Visibility::canSeeSupplierPrices(auth()->user()) && $pi->status !== 'draft')
             <a href="{{ route('profit.pi', $pi) }}" class="btn btn-light"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>{{ __('Profit') }}</a>
         @endif
+        @if($makeOrders)
+            <a href="{{ route('supplier-orders.create', ['pi' => $pi->id]) }}" class="btn btn-primary"><i class="bi bi-cart-plus" aria-hidden="true"></i>{{ __('Make order contracts') }}</a>
+        @endif
         @if($canEdit)
             @if($pi->isDraft())
                 <a href="{{ route('proforma-invoices.edit', $pi) }}" class="btn btn-light"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit header') }}</a>
@@ -92,9 +95,16 @@
                 </form>
             @endif
             @if(in_array($pi->status, ['issued', 'accepted'], true))
-                <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" onsubmit="return confirm(@js(__('Confirm that the client\'s deposit has arrived?')));">
-                    @csrf <button class="btn {{ $pi->status === 'accepted' ? 'btn-primary' : 'btn-light' }}"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Deposit received: confirm') }}</button>
-                </form>
+                @if($depositMet)
+                    <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" onsubmit="return confirm(@js(__('Confirm that the client\'s deposit has arrived?')));">
+                        @csrf <button class="btn {{ $pi->status === 'accepted' ? 'btn-primary' : 'btn-light' }}"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Deposit received: confirm') }}</button>
+                    </form>
+                @else
+                    <x-status tone="due" icon="hourglass-split">{{ __('Waiting for the deposit') }}</x-status>
+                    @can('proforma_invoices.approve')
+                        <button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#pi-override" aria-expanded="{{ $errors->has('override_reason') ? 'true' : 'false' }}" aria-controls="pi-override"><i class="bi bi-unlock" aria-hidden="true"></i>{{ __('Confirm without the deposit') }}</button>
+                    @endcan
+                @endif
             @endif
             @if($revisable)
                 <form method="POST" action="{{ route('proforma-invoices.revise', $pi) }}" onsubmit="return confirm(@js(__('Make a new revision? It starts as a draft copy; this one stays current until the new one is issued.')));">
@@ -129,6 +139,25 @@
         <i class="bi bi-clock-history me-1" aria-hidden="true"></i>{{ __('This is not the current revision.') }}
         <a href="{{ route('proforma-invoices.show', $current) }}">{{ __('Open the current one: :reference', ['reference' => $current->reference()]) }}</a>
     </div>
+@endif
+
+@if($canEdit && in_array($pi->status, ['issued', 'accepted'], true) && ! $depositMet)
+    <div class="alert alert-info py-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ __('The deposit of :required has not arrived (:paid received). Record the client\'s payment first.', ['required' => $pi->currency.' '.\App\Services\ProformaInvoices\PiAmounts::number($depositRequired, 2, 2), 'paid' => $pi->currency.' '.\App\Services\ProformaInvoices\PiAmounts::number($paid, 2, 2)]) }}</div>
+    @can('proforma_invoices.approve')
+        <div class="collapse {{ $errors->has('override_reason') ? 'show' : '' }}" id="pi-override">
+            <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" class="app-card app-doc-cancel mb-3">
+                @csrf
+                <label class="form-label" for="override_reason">{{ __('Why is this PI confirmed before its deposit?') }} <span class="text-danger">*</span></label>
+                <textarea id="override_reason" name="override_reason" rows="2" class="form-control @error('override_reason') is-invalid @enderror" required>{{ old('override_reason') }}</textarea>
+                @error('override_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">{{ __('The reason is kept on the PI and in the audit log.') }}</div>
+                <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Confirm without the deposit') }}</button></div>
+            </form>
+        </div>
+    @endcan
+@endif
+@if($pi->deposit_override_reason)
+    <div class="alert alert-warning py-2"><i class="bi bi-unlock me-1" aria-hidden="true"></i>{{ __('Confirmed without the full deposit by :name: :reason', ['name' => $pi->depositOverrider?->name ?? '—', 'reason' => $pi->deposit_override_reason]) }}</div>
 @endif
 
 @if($canEdit && $live)
@@ -272,6 +301,7 @@
         </dl>
         <dl class="app-doc-fields">
             <div><dt>{{ __('Currency') }}</dt><dd>{{ $pi->currency }}</dd></div>
+            <div><dt>{{ __('PI type') }}</dt><dd>@if($pi->pi_type)<span class="app-ltr fw-semibold">{{ $pi->pi_type }}</span>@if($pi->pi_type_place) {{ $pi->pi_type_place }}@endif @else<span class="text-danger">{{ __('Not chosen yet') }}</span>@endif</dd></div>
             <div><dt>{{ __('Deposit %') }}</dt><dd class="app-num">{{ $deposit }}%</dd></div>
         </dl>
     </div>
@@ -365,9 +395,13 @@
             </tbody>
             @if($pi->lines->isNotEmpty())
                 <tfoot><tr class="app-doc-lines__total">
-                    <th scope="row" colspan="5">{{ __('Total') }}</th>
-                    <td class="app-num text-end" data-label="{{ __('Total qty') }}">{{ PiAmounts::number($totals->total_qty) }}</td>
-                    <td></td><td></td>
+                    <th scope="row" colspan="3">{{ __('Total') }}</th>
+                    <td class="app-num text-end" data-label="{{ __('CTN') }}">{{ PiAmounts::number($totals->cartons) }}</td>
+                    <td></td>
+                    {{-- B30: a total quantity only when every line is in the same unit. --}}
+                    <td class="app-num text-end" data-label="{{ __('Total qty') }}">{{ $totals->total_qty !== null ? PiAmounts::number($totals->total_qty) : '' }}</td>
+                    <td>{{ $totals->unit !== null ? ($units[$totals->unit] ?? $totals->unit) : '' }}</td>
+                    <td></td>
                     <td class="app-num text-end app-doc-lines__amount" data-label="{{ __('Amount') }}">{{ $money($totals->amount) }}</td>
                     <td class="app-num text-end" data-label="{{ __('Total CBM') }}">{{ PiAmounts::number($totals->total_cbm) }}</td>
                     <td class="app-num text-end" data-label="{{ __('Total KG') }}">{{ PiAmounts::number($totals->total_kg) }}</td>
@@ -390,6 +424,77 @@
             <button class="btn btn-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('Add line') }}</button>
         </form>
     </section>
+@endif
+
+{{-- S5 1.10 and the meeting's order follow-up table: the order's whole path, from this PI to its containers. --}}
+@if($orderStatus)
+    @php $os = $orderStatus; $fmt = fn ($v) => \App\Services\ProformaInvoices\PiAmounts::number((string) $v); @endphp
+    <x-section :title="__('Order status')" icon="signpost-split" class="mt-3" id="order-status"
+               :subtitle="$os['late'] ? trans_choice('{1} One step of its order contracts is late.|[2,*] :count steps of its order contracts are late.', $os['late'], ['count' => $os['late']]) : null">
+        <x-stepper :steps="$os['stages']" :label="__('Order status')" />
+
+        @if($os['orders'] !== [])
+            <h3 class="h6 mt-3">{{ __('Order contracts') }}</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th scope="col">{{ __('Number') }}</th>@if($seeSuppliers)<th scope="col">{{ __('Supplier') }}</th>@endif<th scope="col">{{ __('Status') }}</th>
+                        <th scope="col">{{ __('Delivery date') }}</th><th scope="col" class="text-end">{{ __('Steps done') }}</th><th scope="col">{{ __('Next step') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($os['orders'] as $o)
+                        <tr>
+                            <td><a href="{{ route('supplier-orders.show', $o['order']) }}" class="app-ltr fw-semibold">{{ $o['order']->number }}</a></td>
+                            @if($seeSuppliers)<td>{{ $o['supplier'] }}</td>@endif
+                            <td>@include('supplier-orders._status', ['status' => $o['order']->status])</td>
+                            <td class="app-num">{{ $o['order']->delivery_date?->toDateString() ?? '—' }}</td>
+                            <td class="text-end"><span class="app-num">{{ $o['settled'] }}/{{ $o['total'] }}</span>@if($o['late']) <x-status tone="late">{{ trans_choice('{1} one late|[2,*] :count late', $o['late'], ['count' => $o['late']]) }}</x-status>@endif</td>
+                            <td>@if($o['next']){{ $o['next']['label'] }}@if($o['next']['date']) <span class="small text-muted app-num">{{ $o['next']['date'] }}</span>@endif @else <span class="text-muted">{{ __('All done') }}</span>@endif</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <h3 class="h6 mt-3">{{ __('Cartons per line') }}</h3>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">{{ __('No.') }}</th><th scope="col">{{ __('Item') }}</th><th scope="col" class="text-end">{{ __('Ordered by the client') }}</th>
+                    <th scope="col" class="text-end">{{ __('On order contracts') }}</th><th scope="col" class="text-end">{{ __('Received') }}</th><th scope="col" class="text-end">{{ __('Loaded') }}</th></tr></thead>
+                <tbody>
+                @foreach($os['lines'] as $l)
+                    @php $full = fn ($v) => bccomp((string) $v, (string) $l->ordered, 4) >= 0; @endphp
+                    <tr>
+                        <td class="app-num">{{ $l->line_no }}</td>
+                        <td>{{ \Illuminate\Support\Str::limit(strtok((string) $l->description, "\n"), 60) }}</td>
+                        <td class="text-end app-num">{{ $fmt($l->ordered) }}</td>
+                        @foreach(['on_order', 'received', 'loaded'] as $col)
+                            <td class="text-end app-num {{ $full($l->{$col}) ? 'text-success fw-semibold' : '' }}">{{ $fmt($l->{$col}) }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if($os['containers'] !== [])
+            <h3 class="h6 mt-3">{{ __('Containers') }}</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th scope="col">{{ __('Container') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('ETA') }}</th><th scope="col" class="text-end">{{ __('Cartons of this PI') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($os['containers'] as $c)
+                        <tr>
+                            <td><a href="{{ route('containers.show', $c->container) }}" class="app-ltr fw-semibold">{{ $c->container->container_no ?: __('Not numbered yet') }}</a></td>
+                            <td>{{ $c->status ?? '—' }}</td>
+                            <td class="app-num">{{ $c->eta ?? '—' }}</td>
+                            <td class="text-end app-num">{{ $fmt($c->cartons) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-section>
 @endif
 
 @php $showPayments = $payments !== null && (! $pi->isDraft() || $payments->isNotEmpty()); @endphp

@@ -3,6 +3,7 @@
 namespace App\Services\ProformaInvoices;
 
 use App\Models\BusinessSetting;
+use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\PiLine;
 use App\Models\Product;
@@ -35,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 class ProformaInvoiceService
 {
     /** Header fields a draft may change. */
-    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes'];
+    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes', 'pi_type', 'pi_type_place'];
 
     /** Line fields the screen writes (never the generated totals). */
     private const LINE = ['description', 'unit', 'cartons', 'qty_per_carton', 'unit_price', 'cbm_per_carton', 'kg_per_carton',
@@ -72,6 +73,9 @@ class ProformaInvoiceService
                 'deposit_percent' => $deposit,
                 'terms_text' => $settings->piTerms($deposit),
                 'notes' => $data['notes'] ?? null,
+                // The type starts as the business's default term when it is on the list (S5 1.3).
+                'pi_type' => $this->piType($data['pi_type'] ?? $settings->default_incoterm),
+                'pi_type_place' => filled($data['pi_type_place'] ?? null) ? trim((string) $data['pi_type_place']) : null,
                 'created_by' => $by->id,
             ]);
             AuditTrail::record('created', $pi, [], $this->headerValues($pi) + ['pi_number' => $pi->pi_number, 'revision' => 1]);
@@ -104,6 +108,12 @@ class ProformaInvoiceService
                 $data['currency'] = filled($data['currency']) ? strtoupper($data['currency']) : BusinessSetting::current()->pi_currency;
             }
             $data['terms_text'] = BusinessSetting::current()->piTerms($data['deposit_percent'] ?? $pi->deposit_percent);
+            if (array_key_exists('pi_type', $data)) {
+                $data['pi_type'] = $this->piType($data['pi_type']);
+            }
+            if (array_key_exists('pi_type_place', $data)) {
+                $data['pi_type_place'] = filled($data['pi_type_place']) ? trim((string) $data['pi_type_place']) : null;
+            }
 
             $old = $this->headerValues($pi);
             $pi->update($data);
@@ -165,6 +175,9 @@ class ProformaInvoiceService
                     $data[$measure] = '0';
                 }
             }
+            if (array_key_exists('cartons', $data) && ($error = PiAmounts::partCartonError($data['cartons']))) {
+                throw ValidationException::withMessages(['cartons' => $error]);
+            }
             $data = $this->withSupplierCurrency($data, $line->supplier_currency);
 
             $old = $this->lineAudit($line);
@@ -219,6 +232,10 @@ class ProformaInvoiceService
             if (! PiLine::query()->where('proforma_invoice_id', $pi->id)->exists()) {
                 throw ValidationException::withMessages(['pi' => __('Add at least one line before issuing the PI.')]);
             }
+            // S5 1.3: a PI is EXW, FOB, CIF … (the list on Lists & options); it is issued with one.
+            if ($this->piType($pi->pi_type) === null) {
+                throw ValidationException::withMessages(['pi_type' => __('Choose the PI\'s type (EXW, FOB, CIF …) before issuing it.')]);
+            }
 
             $previous = ProformaInvoice::query()->where('pi_number', $pi->pi_number)->where('is_current', true)
                 ->whereKeyNot($pi->id)->lockForUpdate()->first();
@@ -243,12 +260,55 @@ class ProformaInvoiceService
     }
 
     /** The client's deposit has arrived (informational: payments are their own records). */
-    public function confirm(ProformaInvoice $pi, User $by): ProformaInvoice
+    /**
+     * Confirm the PI once the client's deposit has arrived (B03): client receipts on any revision,
+     * in its currency, cover total × deposit % (0% needs none). A manager may confirm without it,
+     * giving the reason, which stays on the PI and in the audit log.
+     */
+    public function confirm(ProformaInvoice $pi, User $by, ?string $overrideReason = null): ProformaInvoice
     {
-        return $this->move($pi, ['issued', 'accepted'], 'confirmed', ['confirmed_at' => now()], __('Only an issued or accepted PI can be confirmed.'));
+        $overrideReason = trim((string) $overrideReason);
+
+        return $this->move($pi, ['issued', 'accepted'], 'confirmed', ['confirmed_at' => now()], __('Only an issued or accepted PI can be confirmed.'),
+            function (ProformaInvoice $pi) use ($by, $overrideReason) {
+                ['required' => $required, 'paid' => $paid] = $this->depositStatus($pi);
+                if (bccomp($paid, $required, 4) >= 0) {
+                    return [];
+                }
+                $amounts = ['required' => $pi->currency.' '.PiAmounts::number($required, 2, 2), 'paid' => $pi->currency.' '.PiAmounts::number($paid, 2, 2)];
+                if ($overrideReason === '') {
+                    throw ValidationException::withMessages(['pi' => __('The deposit of :required has not arrived (:paid received). Record the client\'s payment first.', $amounts)]);
+                }
+                if (! $by->can('proforma_invoices.approve')) {
+                    throw ValidationException::withMessages(['pi' => __('Only a manager confirms a PI without its deposit.')]);
+                }
+
+                return ['deposit_override_reason' => $overrideReason, 'deposit_override_by' => $by->id];
+            });
     }
 
-    /** Cancel a PI (a draft, or an issued, accepted or confirmed one) with the reason. */
+    /**
+     * The deposit $pi asks for (total × deposit %, to the cent) and what the client has paid on it
+     * (client receipts on any revision, in its currency).
+     *
+     * @return array{required: string, paid: string}
+     */
+    public function depositStatus(ProformaInvoice $pi): array
+    {
+        $total = (string) DB::table('pi_lines')->where('proforma_invoice_id', $pi->id)->selectRaw('COALESCE(SUM(amount), 0) AS t')->value('t');
+
+        return [
+            'required' => PiAmounts::round(PiAmounts::depositRequired($total, (string) $pi->deposit_percent), 2),
+            'paid' => $pi->paidAmount(),
+        ];
+    }
+
+    /**
+     * Cancel a PI (a draft, or an issued, accepted or confirmed one) with the reason (B02). A PI that
+     * money or the books still rely on is not cancelled: its client receipts are refunded or moved
+     * to the client's balance, its posted invoice reversed and its purchase orders cancelled first.
+     * A confirmed PI — the sales order — is cancelled by a manager (the approve level).
+     */
     public function cancel(ProformaInvoice $pi, User $by, string $reason): ProformaInvoice
     {
         $reason = trim($reason);
@@ -257,7 +317,50 @@ class ProformaInvoiceService
         }
 
         return $this->move($pi, ['draft', ...self::REVISABLE], 'cancelled', ['cancelled_at' => now(), 'cancel_reason' => $reason],
-            __('This PI is already cancelled or superseded.'));
+            __('This PI is already cancelled or superseded.'), function (ProformaInvoice $pi) use ($by) {
+                if ($pi->status === 'confirmed' && ! $by->can('proforma_invoices.approve')) {
+                    throw ValidationException::withMessages(['pi' => __('A confirmed PI is cancelled by a manager.')]);
+                }
+                // A draft — a first draft, or a revision being prepared — is dropped freely: money and
+                // invoices belong to the PI number, which lives on in its current revision.
+                if ($pi->status !== 'draft' && ($why = $this->whyNotCancellable($pi))) {
+                    throw ValidationException::withMessages(['pi' => $why]);
+                }
+            });
+    }
+
+    /** Null when $pi may be cancelled; otherwise what has to be done first (B02; the trigger holds the same rule). */
+    public function whyNotCancellable(ProformaInvoice $pi): ?string
+    {
+        $revisions = ProformaInvoice::query()->where('pi_number', $pi->pi_number)->select('id');
+
+        $invoice = DB::table('journal_entries as e')
+            ->where('e.source_type', 'proforma_invoice')->where('e.event', 'client_invoice')->whereIn('e.source_id', $revisions)
+            ->whereNull('e.reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('journal_entries as r')->whereColumn('r.reverses_entry_id', 'e.id'))
+            ->value('e.number');
+        if ($invoice) {
+            return __('This PI\'s invoice :entry is posted. Reverse it on the Accounting screen first.', ['entry' => $invoice]);
+        }
+
+        $received = DB::table('payments')->whereIn('proforma_invoice_id', $revisions)->where('kind', 'client_receipt')
+            ->groupBy('currency')->havingRaw('SUM(signed_amount) <> 0')
+            ->selectRaw('currency, SUM(signed_amount)::numeric(18,2) AS amount')->get();
+        if ($received->isNotEmpty()) {
+            return __('Money has been received on this PI (:amount). Refund it to the client, or reverse the receipt and record it again on the client without a PI, first.', [
+                'amount' => $received->map(fn ($r) => $r->currency.' '.number_format((float) $r->amount, 2))->implode(', '),
+            ]);
+        }
+
+        $orders = DB::table('supplier_orders as so')->where('so.status', '<>', 'cancelled')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('supplier_order_lines as sol')->join('pi_lines as pl', 'pl.id', '=', 'sol.pi_line_id')
+                ->whereColumn('sol.supplier_order_id', 'so.id')->whereNull('sol.released_at')->whereIn('pl.proforma_invoice_id', $revisions))
+            ->orderBy('so.number')->pluck('so.number');
+        if ($orders->isNotEmpty()) {
+            return __('This PI has order contracts (:orders). Cancel them first.', ['orders' => $orders->implode(', ')]);
+        }
+
+        return null;
     }
 
     /**
@@ -278,6 +381,7 @@ class ProformaInvoiceService
 
             $revision = ProformaInvoice::create(Arr::only($pi->getAttributes(), [
                 'pi_number', 'client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'terms_text', 'notes',
+                'pi_type', 'pi_type_place',
             ]) + [
                 'revision' => (int) ProformaInvoice::query()->where('pi_number', $pi->pi_number)->max('revision') + 1,
                 'is_current' => false,
@@ -299,13 +403,15 @@ class ProformaInvoiceService
     }
 
     /** One status move, audited. */
-    private function move(ProformaInvoice $pi, array $from, string $to, array $stamps, string $refusal): ProformaInvoice
+    private function move(ProformaInvoice $pi, array $from, string $to, array $stamps, string $refusal, ?callable $guard = null): ProformaInvoice
     {
-        return $this->gate(fn () => DB::transaction(function () use ($pi, $from, $to, $stamps, $refusal) {
+        return $this->gate(fn () => DB::transaction(function () use ($pi, $from, $to, $stamps, $refusal, $guard) {
             $pi = $this->lock($pi);
             if (! in_array($pi->status, $from, true)) {
                 throw ValidationException::withMessages(['pi' => $refusal]);
             }
+            // The guard refuses the move, or returns more columns to stamp (e.g. a deposit override).
+            $stamps += $guard ? ($guard($pi) ?? []) : [];
             $old = ['status' => $pi->status];
             $pi->update(['status' => $to] + $stamps);
             AuditTrail::record($to, $pi, $old, ['status' => $to] + array_diff_key($stamps, array_flip(['accepted_at', 'confirmed_at', 'cancelled_at'])));
@@ -440,6 +546,9 @@ class ProformaInvoiceService
                 throw ValidationException::withMessages([$field => $message]);
             }
         }
+        if ($error = PiAmounts::partCartonError($values['cartons'])) {
+            throw ValidationException::withMessages(['cartons' => $error]);
+        }
 
         return $this->withSupplierCurrency($values);
     }
@@ -456,6 +565,14 @@ class ProformaInvoiceService
     }
 
     /** @return array<string, mixed> */
+    /** A type on the pi_type list, or null (a PI may be a draft without one; it is issued with one). */
+    private function piType(mixed $code): ?string
+    {
+        $code = strtoupper(trim((string) $code));
+
+        return $code !== '' && array_key_exists($code, Lookup::options('pi_type')) ? $code : null;
+    }
+
     private function headerValues(ProformaInvoice $pi): array
     {
         return Arr::only($pi->getAttributes(), [...self::HEADER, 'terms_text']);

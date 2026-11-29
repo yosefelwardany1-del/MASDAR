@@ -56,17 +56,32 @@ class SupplierOrderController extends Controller
                 : collect(),
             'clients' => Visibility::scopeClients(Party::query()->whereIn('id', $clientIds), $user)->orderBy('name')->get(['id', 'name']),
             'merchandisers' => User::query()->whereIn('id', SupplierOrder::query()->whereNotNull('merchandiser_id')->select('merchandiser_id'))->orderBy('name')->get(['id', 'name']),
+            // Sales orders with lines not yet on a purchase order (B01): where new orders start.
+            'waiting' => $seeSuppliers && $user->can('supplier_orders.edit') ? $this->waitingPis($user)->limit(10)->get() : collect(),
+            'waitingCount' => $seeSuppliers && $user->can('supplier_orders.edit') ? $this->waitingPis($user)->count() : 0,
         ]);
+    }
+
+    /** PIs the user may see that can be ordered and still have lines on no purchase order, newest first. */
+    private function waitingPis(User $user)
+    {
+        return $this->orders->piQueryWithUnassignedLines()->with('client:id,name')
+            ->whereHas('client', fn ($q) => Visibility::scopeClients($q, $user))
+            ->orderByDesc('id');
     }
 
     /** Make supplier orders from a PI: its unassigned lines, grouped by planned supplier. */
     public function create(Request $request)
     {
         $this->abortUnlessSeesSuppliers($request->user());
+        if (! $request->filled('pi')) {
+            // "New purchase order" without a PI: choose the sales order it is made from.
+            return view('supplier-orders.pick-pi', ['pis' => $this->waitingPis($request->user())->get()]);
+        }
         $pi = ProformaInvoice::with('client')->findOrFail((int) $request->query('pi'));
         $this->abortUnlessClientVisible($pi, $request->user());
-        if (! in_array($pi->status, SupplierOrderService::PI_STATUSES, true)) {
-            return redirect()->route('supplier-orders.index')->with('error', __('Only an issued, accepted or confirmed PI can be ordered from.'));
+        if (! SupplierOrderService::isOrderable($pi)) {
+            return redirect()->route('proforma-invoices.show', $pi)->with('error', SupplierOrderService::notOrderableMessage());
         }
 
         $lines = $this->orders->unassignedLines($pi);
@@ -119,10 +134,10 @@ class SupplierOrderController extends Controller
         $created = $this->orders->createFromPi($pi, $groups, $request->user());
 
         if ($created->count() === 1) {
-            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Supplier order :number created.', ['number' => $created->first()->number]));
+            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Order contract :number created.', ['number' => $created->first()->number]));
         }
 
-        return redirect()->route('supplier-orders.index')->with('success', __('Supplier orders created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
+        return redirect()->route('supplier-orders.index')->with('success', __('Order contracts created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
     }
 
     /**
@@ -203,7 +218,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate($this->headerRules(''));
         $this->orders->updateHeader($supplierOrder, $data, $request->user());
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order updated.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract updated.'));
     }
 
     public function changeDeliveryDate(Request $request, SupplierOrder $supplierOrder)
@@ -232,7 +247,7 @@ class SupplierOrderController extends Controller
         abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
         $this->orders->complete($supplierOrder, $request->user(), $request->string('reason')->toString() ?: null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order completed.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract completed.'));
     }
 
     public function cancel(Request $request, SupplierOrder $supplierOrder)
@@ -241,7 +256,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
         $this->orders->cancel($supplierOrder, $request->user(), $data['reason']);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order cancelled.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract cancelled.'));
     }
 
     public function reopen(Request $request, SupplierOrder $supplierOrder)
@@ -250,7 +265,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
         $this->orders->reopen($supplierOrder, $request->user(), $data['reason'] ?? null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order reopened.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract reopened.'));
     }
 
     /** Pick lines of a PI to add to this open order. */
@@ -260,7 +275,7 @@ class SupplierOrderController extends Controller
         $this->abortUnlessSeesSuppliers($request->user());
         $pi = ProformaInvoice::with('client')->findOrFail((int) $request->query('pi'));
         $this->abortUnlessClientVisible($pi, $request->user());
-        if (! $supplierOrder->isOpen() || ! in_array($pi->status, SupplierOrderService::PI_STATUSES, true)) {
+        if (! $supplierOrder->isOpen() || ! SupplierOrderService::isOrderable($pi)) {
             return redirect()->route('supplier-orders.show', $supplierOrder)->with('error', __('Lines can be added only to an open order, from an issued, accepted or confirmed PI.'));
         }
 
@@ -305,6 +320,8 @@ class SupplierOrderController extends Controller
             $prefix.'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             $prefix.'payment_terms' => ['nullable', 'string', 'max:255'],
             $prefix.'notes' => ['nullable', 'string', 'max:5000'],
+            // S5 1.7: loads at the factory or from one of MASDAR's warehouses.
+            $prefix.'load_from' => ['nullable', 'string', Rule::in(array_keys(SupplierOrder::loadFromOptions()))],
         ];
     }
 

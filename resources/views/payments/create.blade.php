@@ -41,7 +41,7 @@
         <div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label" for="pay-date">{{ __('Date') }}<span class="app-req" aria-hidden="true">*</span></label>
-                <input type="date" name="paid_on" id="pay-date" class="form-control @error('paid_on') is-invalid @enderror" value="{{ old('paid_on', $preset['paid_on'] ?? now()->toDateString()) }}" required>
+                <input type="date" max="{{ now()->toDateString() }}" name="paid_on" id="pay-date" class="form-control @error('paid_on') is-invalid @enderror" value="{{ old('paid_on', $preset['paid_on'] ?? now()->toDateString()) }}" required>
                 @error('paid_on')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-8">
@@ -85,7 +85,7 @@
         $partyLabel = match ($kind) {
             'client_receipt' => __('Client'),
             'supplier_payment' => __('Supplier'),
-            'shipping_payment' => __('Shipping company'),
+            'shipping_payment' => __('Shipping agent'),
             default => __('Party'),
         };
         $partyRequired = in_array($kind, ['client_receipt', 'supplier_payment', 'shipping_payment'], true);
@@ -146,7 +146,7 @@
 
             @if(in_array($kind, ['supplier_payment', 'expense'], true))
                 <div class="col-md-6">
-                    <label class="form-label" for="pay-order">{{ __('Supplier order') }}</label>
+                    <label class="form-label" for="pay-order">{{ __('Order contract') }}</label>
                     <select name="supplier_order_id" id="pay-order" class="form-select @error('supplier_order_id') is-invalid @enderror" @if($kind === 'supplier_payment') data-follows-party @endif>
                         <option value="">{{ __('None') }}</option>
                         @foreach($orders as $o)
@@ -191,6 +191,7 @@
                         @endforeach
                     </select>
                     @error('counter_account_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">{{ __('Only accounts that fit this kind of payment are offered (Lists & options); your money accounts are not, as moving money between them is a transfer.') }}</div>
                 </div>
             @endif
         </div>

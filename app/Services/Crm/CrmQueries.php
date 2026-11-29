@@ -24,6 +24,12 @@ class CrmQueries
     /** Document stages, most advanced first. */
     private const DOCUMENT_STAGES = ['delivered', 'shipped', 'in_production', 'confirmed', 'pi_sent'];
 
+    /** B12: a stage the documents reach — flagged so on the list, or one of those the documents compute. */
+    public static function isDocumentStage(string $code, ?Lookup $row = null): bool
+    {
+        return in_array($code, self::DOCUMENT_STAGES, true) || (int) ($row?->meta['from_documents'] ?? 0) === 1;
+    }
+
     /** @var array<string, array{label: string, from_documents: bool, closed: bool}>|null */
     private ?array $stages = null;
 
@@ -33,7 +39,7 @@ class CrmQueries
         return $this->stages ??= Lookup::query()->ofList('client_stage')->where('active', true)->get()
             ->mapWithKeys(fn (Lookup $l) => [$l->code => [
                 'label' => $l->displayName(),
-                'from_documents' => (int) ($l->meta['from_documents'] ?? 0) === 1,
+                'from_documents' => self::isDocumentStage($l->code, $l),
                 'closed' => (int) ($l->meta['closed'] ?? 0) === 1,
             ]])->all();
     }
@@ -81,6 +87,19 @@ class CrmQueries
     }
 
     /**
+     * B11: the ids of the clients in $query whose stage now (stagesFor — what the client page and
+     * the Pipeline show) is $stage, for the client list's filter.
+     *
+     * @return list<int>
+     */
+    public function clientIdsAtStage(Builder $query, string $stage): array
+    {
+        $ids = (clone $query)->reorder()->pluck('parties.id')->map(fn ($id) => (int) $id)->all();
+
+        return array_keys(array_filter($this->stagesFor($ids), fn ($s) => $s['stage'] === $stage));
+    }
+
+    /**
      * The stage each client's latest live PI has reached in the documents.
      *
      * @param  list<int>  $clientIds
@@ -88,10 +107,6 @@ class CrmQueries
      */
     private function documentStages(array $clientIds): array
     {
-        $available = array_filter(self::DOCUMENT_STAGES, fn ($code) => isset($this->stages()[$code]));
-        if ($available === []) {
-            return [];
-        }
         $ids = implode(',', array_map('intval', $clientIds));
         $pis = DB::select(<<<SQL
             SELECT DISTINCT ON (client_id) client_id, pi_number, status, issued_at, accepted_at, confirmed_at
@@ -99,7 +114,31 @@ class CrmQueries
             WHERE client_id IN ({$ids}) AND is_current AND status IN ('issued', 'accepted', 'confirmed')
             ORDER BY client_id, COALESCE(confirmed_at, accepted_at, issued_at) DESC NULLS LAST, id DESC
         SQL);
-        if ($pis === []) {
+        $byPi = $this->stagesOfPis($pis);
+        $out = [];
+        foreach ($pis as $pi) {
+            if (isset($byPi[$pi->pi_number])) {
+                $out[$pi->client_id] = $byPi[$pi->pi_number];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The stage each PI has reached in the documents — sent, confirmed, in production (a factory
+     * order placed), shipped (a container of its goods on board), delivered (every such container
+     * at its final status) — and since when. The Orders screen shows it per order; a client's stage
+     * is its latest PI's.
+     *
+     * @param  array<int, object>  $pis  rows with pi_number, status, issued_at, accepted_at, confirmed_at
+     * @return array<string, array{0: string, 1: CarbonImmutable}> keyed by pi_number
+     */
+    public function stagesOfPis(array $pis): array
+    {
+        $available = array_filter(self::DOCUMENT_STAGES, fn ($code) => isset($this->stages()[$code]));
+        $pis = array_values($pis);
+        if ($available === [] || $pis === []) {
             return [];
         }
         $numbers = array_map(fn ($p) => $p->pi_number, $pis);
@@ -157,7 +196,7 @@ class CrmQueries
 
             foreach ($available as $code) {
                 if (isset($candidates[$code]) && $candidates[$code] !== null) {
-                    $out[$pi->client_id] = [$code, CarbonImmutable::parse($candidates[$code])];
+                    $out[$pi->pi_number] = [$code, CarbonImmutable::parse($candidates[$code])];
                     break;
                 }
             }

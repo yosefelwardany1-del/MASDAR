@@ -21,7 +21,7 @@
 
     $tiles = [
         ['open_pis', __('Open proforma invoices'), 'proforma-invoices.index', 'proforma_invoices.view', 'bi-receipt', ''],
-        ['open_orders', __('Open purchase orders'), 'supplier-orders.index', 'supplier_orders.view', 'bi-kanban', ''],
+        ['open_orders', __('Open order contracts'), 'supplier-orders.index', 'supplier_orders.view', 'bi-kanban', ''],
         ['late_steps', __('Late order steps'), 'supplier-orders.index', 'supplier_orders.view', 'bi-exclamation-triangle', 'alert'],
         ['containers_moving', __('Containers on the way'), 'containers.index', 'containers.view', 'bi-boxes', 'gold'],
         ['awaiting_approval', __('Payments awaiting approval'), 'payments.index', 'payments.approve', 'bi-hourglass-split', 'alert'],
@@ -42,6 +42,24 @@
             </div>
         @endif
     </div>
+
+    {{-- S5 section 0: business performance, in the book currency. --}}
+    @if($performance)
+        @php
+            $pf = $performance;
+            $money = fn ($v) => \App\Services\Accounting\Decimal::format($v, 0).' '.$pf['book'];
+            $changeHint = $pf['change'] === null ? __('Nothing confirmed in the same days of last month.')
+                : ($pf['change'] >= 0 ? __(':percent% more than the same days of last month', ['percent' => $pf['change']]) : __(':percent% less than the same days of last month', ['percent' => abs($pf['change'])]));
+        @endphp
+        <h2 class="visually-hidden">{{ __('Business performance') }}</h2>
+        <div class="row g-3 mb-3 app-kpis">
+            <div class="col-sm-6 col-xl-4"><x-kpi :label="trans_choice('{0} Confirmed this month|{1} Confirmed this month: one PI|[2,*] Confirmed this month: :count PIs', $pf['month_count'], ['count' => $pf['month_count']])" :value="$money($pf['month'])" icon="graph-up-arrow" tone="gold" :hint="$changeHint" :href="$go('analytics.index')" /></div>
+            <div class="col-sm-6 col-xl-4"><x-kpi :label="__('Confirmed this financial year')" :value="$money($pf['year'])" icon="calendar3" :hint="__('Since :date', ['date' => $pf['year_from']])" :href="$go('analytics.index')" /></div>
+            @if($pf['received'] !== null)
+                <div class="col-sm-6 col-xl-4"><x-kpi :label="__('Received from clients this month')" :value="$money($pf['received'])" icon="cash-coin" :href="$go('payments.index')" /></div>
+            @endif
+        </div>
+    @endif
 
     @if($counts)
         <div class="row g-3 mb-4">

@@ -43,7 +43,7 @@
             <tfoot><tr class="app-ledger__total"><th scope="row">{{ __('Profit') }}</th><td class="app-figcell">{{ $fig($r['profit'], true) }}</td></tr></tfoot>
         </table>
         @if($r['cost_missing'])
-            <p class="app-note mx-3 my-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>{{ __('A line has no supplier price and is on no purchase order: its cost is not counted.') }}</span></p>
+            <p class="app-note mx-3 my-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>{{ __('A line has no supplier price and is on no order contract: its cost is not counted.') }}</span></p>
         @endif
     </x-section>
 

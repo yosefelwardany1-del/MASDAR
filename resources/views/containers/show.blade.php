@@ -17,12 +17,22 @@
 
     // When the container first reached each phase of the stepper, from its events in order.
     $reachedOn = [];
+    $anchorCodes = array_values(array_filter(['booked', 'loaded_sealed', 'on_board', 'arrived'], fn ($c) => isset($statusSorts[$c])));
     foreach ($container->events as $event) {
         $sort = $statusSorts[$event->status] ?? null;
-        foreach (['booked', 'loaded_sealed', 'on_board', 'arrived'] as $code) {
-            if ($sort !== null && isset($statusSorts[$code]) && $sort >= $statusSorts[$code] && ! isset($reachedOn[$code])) {
+        foreach ($anchorCodes as $code) {
+            if ($sort !== null && $sort >= $statusSorts[$code] && ! isset($reachedOn[$code])) {
                 $reachedOn[$code] = $event->happened_at?->format('Y-m-d');
             }
+        }
+    }
+    // B15: a phase passed without any status of its own recorded was skipped, not done.
+    $skipped = [];
+    foreach ($anchorCodes as $i => $code) {
+        $from = $statusSorts[$code];
+        $to = isset($anchorCodes[$i + 1]) ? $statusSorts[$anchorCodes[$i + 1]] : PHP_INT_MAX;
+        if (! $container->events->contains(fn ($e) => ($s = $statusSorts[$e->status] ?? null) !== null && $s >= $from && $s < $to)) {
+            $skipped[] = $code;
         }
     }
     $latest = $container->events->last();
@@ -33,7 +43,7 @@
         __('Container type') => $typeName,
         __('Seal no.') => $ltr($container->seal_no),
         __('Shipment') => new HtmlString('<a href="'.e(route('shipments.show', $shipment)).'" class="app-ltr">'.e($shipment->number).'</a>'),
-        __('Shipping company') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
+        __('Shipping agent') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
         __('Shipping mode') => $shipment->mode ? ($modes[$shipment->mode] ?? $shipment->mode) : null,
         __('Vessel').' / '.__('Voyage') => $ltr(($shipment->vessel ?: '—').' / '.($shipment->voyage ?: '—')),
         __('Booking no.') => $ltr($shipment->booking_no),
@@ -93,7 +103,7 @@
         <span class="app-section__title" id="journey-title">{{ __('Where the container is') }}</span>
     </div>
     <div class="app-section__body">
-        @include('containers._phases', ['statusSort' => $row->status_sort, 'sorts' => $statusSorts, 'flag' => $eta, 'mode' => $shipment->mode,
+        @include('containers._phases', ['statusSort' => $row->status_sort, 'sorts' => $statusSorts, 'flag' => $eta, 'mode' => $shipment->mode, 'skipped' => $skipped,
             'etd' => $shipment->etd?->toDateString(), 'eta' => $shipment->eta?->toDateString(), 'reachedOn' => $reachedOn])
         @include('containers._route-strip', ['shipment' => $shipment])
         <div class="app-fu-journey__now mt-3">
@@ -204,6 +214,68 @@
     </div>
 </div>
 
+{{-- S5 1.6: the loading plan — what is meant to go in, before loading; compared with what did. --}}
+@if($plan->isNotEmpty())
+    @php
+        $pn = fn ($v) => \App\Services\Shipping\Num::show($v);
+        $planEdit = auth()->user()->can('containers.edit');
+        $loadFrom = \App\Models\SupplierOrder::loadFromOptions();
+    @endphp
+    <x-section :title="__('Loading plan')" icon="clipboard-check" flush class="mb-3" id="plan"
+               :subtitle="__('Planned: :cartons cartons, :cbm CBM, :kg KG', ['cartons' => $pn($planTotals['cartons']), 'cbm' => $pn(round((float) $planTotals['cbm'], 3)), 'kg' => $pn(round((float) $planTotals['kg'], 1))])">
+        <x-slot:actions><a href="{{ route('containers.plan.print', $container) }}" target="_blank" rel="noopener" class="btn btn-sm btn-light"><i class="bi bi-printer" aria-hidden="true"></i>{{ __('Print the plan') }}</a></x-slot:actions>
+        <div class="d-flex flex-wrap gap-4 px-3 pt-3">
+            @include('containers._fill', ['percent' => $planTotals['fill_cbm'], 'loaded' => $planTotals['cbm'], 'capacity' => $planTotals['capacity_cbm'], 'unit' => 'CBM'])
+            @include('containers._fill', ['percent' => $planTotals['fill_kg'], 'loaded' => $planTotals['kg'], 'capacity' => $planTotals['capacity_kg'], 'unit' => 'KG'])
+        </div>
+        <form method="POST" action="{{ route('containers.plan.update', $container) }}">
+            @csrf @method('PUT')
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr>
+                        <th scope="col">{{ __('Order contract') }}</th><th scope="col">{{ __('Client') }}</th><th scope="col">{{ __('Item') }}</th><th scope="col">{{ __('Loads from') }}</th>
+                        <th scope="col" class="text-end">{{ __('Ordered') }}</th><th scope="col" class="text-end">{{ __('Received') }}</th>
+                        <th scope="col" class="text-end">{{ __('Loaded here') }}</th><th scope="col" class="text-end">{{ __('In other containers') }}</th>
+                        <th scope="col" class="text-end">{{ __('Planned here') }}</th><th scope="col" class="text-end">{{ __('CBM') }}</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach($plan as $l)
+                        @php $field = 'plan.'.$l->supplier_order_line_id; $done = bccomp((string) $l->planned, '0', 4) > 0 && bccomp((string) $l->loaded_here, (string) $l->planned, 4) >= 0; @endphp
+                        <tr>
+                            <td class="app-ltr text-nowrap">{{ $l->supplier_order_number }}</td>
+                            <td>{{ $l->client_name }} <span class="small text-muted app-ltr">{{ $l->pi_number }}</span></td>
+                            <td>{{ \Illuminate\Support\Str::limit(strtok((string) $l->description, "\n"), 50) }}</td>
+                            <td class="small">{{ $l->load_from ? ($loadFrom[$l->load_from] ?? $l->load_from) : '—' }}</td>
+                            <td class="text-end app-num">{{ $pn($l->ordered) }}</td>
+                            <td class="text-end app-num">{{ $pn($l->received) }}</td>
+                            <td class="text-end app-num {{ $done ? 'text-success fw-semibold' : '' }}">{{ $pn($l->loaded_here) }}</td>
+                            <td class="text-end app-num text-muted">{{ $pn($l->loaded_elsewhere) }}</td>
+                            <td class="text-end" style="min-inline-size: 7rem">
+                                @if($planEdit)
+                                    <input name="plan[{{ $l->supplier_order_line_id }}]" inputmode="decimal" dir="ltr" aria-label="{{ __('Planned here') }}: {{ $l->supplier_order_number }} {{ $l->line_no }}"
+                                           class="form-control form-control-sm text-end app-num @error($field) is-invalid @enderror"
+                                           value="{{ old($field, bccomp((string) $l->planned, '0', 4) > 0 ? $pn($l->planned) : '') }}">
+                                    @error($field)<div class="invalid-feedback text-start">{{ $message }}</div>@enderror
+                                @else
+                                    <span class="app-num">{{ $pn($l->planned) }}</span>
+                                @endif
+                            </td>
+                            <td class="text-end app-num">{{ $pn(round((float) $l->planned * (float) ($l->cbm_per_carton ?? 0), 3)) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if($planEdit)
+                <div class="p-3 border-top d-flex flex-wrap gap-2 align-items-center">
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>{{ __('Save the plan') }}</button>
+                    <span class="form-text m-0">{{ __('Leave a line empty to keep it out of this container. The plan changes nothing loaded: loading is recorded below.') }}</span>
+                </div>
+            @endif
+        </form>
+    </x-section>
+@endif
+
 {{-- What is inside, net of unloads, and the load form. --}}
 <x-section :title="__('Loaded in this container')" icon="boxes" flush class="mb-3"
            :subtitle="trans_choice('{0} Nothing loaded yet|{1} :count line|[2,*] :count lines', $contents->count(), ['count' => $contents->count()])">
@@ -212,7 +284,7 @@
     <div class="table-responsive app-board">
         <table class="table align-middle mb-0">
             <thead><tr>
-                <th>{{ __('Item') }}</th><th>{{ __('Client / PI') }}</th><th>{{ __('Supplier order') }}</th>
+                <th>{{ __('Item') }}</th><th>{{ __('Client / PI') }}</th><th>{{ __('Order contract') }}</th>
                 <th class="text-end">{{ __('Cartons') }}</th><th class="text-end">{{ __('Quantity') }}</th><th class="text-end">{{ __('CBM') }}</th><th class="text-end">{{ __('KG') }}</th>
                 @can('containers.edit')<th><span class="visually-hidden">{{ __('Actions') }}</span></th>@endcan
             </tr></thead>
@@ -282,7 +354,7 @@
                 <tfoot><tr class="fw-semibold">
                     <td colspan="3">{{ __('Total') }}</td>
                     <td class="app-num text-end">{{ $num($totals->cartons) }}</td>
-                    <td class="app-num text-end">{{ $num($totals->qty) }}</td>
+                    <td class="app-num text-end">{{ $totals->qty !== null ? $num($totals->qty) : '' }}</td>
                     <td class="app-num text-end">{{ $num($totals->cbm) }}</td>
                     <td class="app-num text-end">{{ $num($totals->kg) }}</td>
                     @can('containers.edit')<td></td>@endcan

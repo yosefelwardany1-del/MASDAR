@@ -18,4 +18,5 @@ Route::prefix('factory-quotes')->name('sourcing.')->group(function () {
     Route::post('{sourcing}/close', [SourcingController::class, 'close'])->whereNumber('sourcing')->middleware('can:sourcing.edit')->name('close');
     Route::post('{sourcing}/reopen', [SourcingController::class, 'reopen'])->whereNumber('sourcing')->middleware('can:sourcing.edit')->name('reopen');
     Route::post('{sourcing}/to-quotation', [SourcingController::class, 'toQuotation'])->whereNumber('sourcing')->middleware('can:sourcing.edit')->name('to-quotation');
+    Route::post('{sourcing}/to-pi', [SourcingController::class, 'toPi'])->whereNumber('sourcing')->middleware('can:sourcing.edit')->name('to-pi');
 });

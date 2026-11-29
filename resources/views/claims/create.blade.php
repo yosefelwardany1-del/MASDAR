@@ -4,7 +4,7 @@
 
 @section('content')
 <x-page-header :title="__('Open a claim')" :back="route('claims.index')" :back-label="__('Claims')"
-               :subtitle="__('Name the purchase order the goods came on, the client\'s PI, or both. Photos are added on the claim\'s page.')" />
+               :subtitle="__('Name the order contract the goods came on, the client\'s PI, or both. Photos are added on the claim\'s page.')" />
 <form method="POST" action="{{ route('claims.store') }}" class="app-form">
     @csrf
     <x-section :title="__('The claim')" icon="exclamation-octagon">

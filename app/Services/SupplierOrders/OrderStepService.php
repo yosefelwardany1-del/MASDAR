@@ -124,7 +124,7 @@ class OrderStepService
                 throw ValidationException::withMessages(['payment_id' => __('Only a payment step can be linked to a payment.')]);
             }
             if (! Payment::whereKey($paymentId)->where('supplier_order_id', $order->id)->exists()) {
-                throw ValidationException::withMessages(['payment_id' => __('Pick a payment of this supplier order.')]);
+                throw ValidationException::withMessages(['payment_id' => __('Pick a payment of this order contract.')]);
             }
         }
 

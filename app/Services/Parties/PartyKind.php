@@ -59,7 +59,7 @@ enum PartyKind: string
         return match ($this) {
             self::Client => 'Client',
             self::Supplier => 'Supplier',
-            self::Shipping => 'Shipping company',
+            self::Shipping => 'Shipping agent',
         };
     }
 
@@ -69,7 +69,7 @@ enum PartyKind: string
         return match ($this) {
             self::Client => 'Clients',
             self::Supplier => 'Suppliers',
-            self::Shipping => 'Shipping companies',
+            self::Shipping => 'Shipping agents',
         };
     }
 
@@ -79,7 +79,7 @@ enum PartyKind: string
         return match ($this) {
             self::Client => 'New client',
             self::Supplier => 'New supplier',
-            self::Shipping => 'New shipping company',
+            self::Shipping => 'New shipping agent',
         };
     }
 

@@ -13,7 +13,7 @@
     ],
     __('Ledgers') => [
         ['finance-reports.account-ledger', 'journal-text', __('Account ledger'), __('One account\'s postings for a range, with a running balance.'), ''],
-        ['finance-reports.party-statement', 'person-lines-fill', __('Party statement'), __('A client\'s, supplier\'s or shipping company\'s postings, with opening and running balance.'), ''],
+        ['finance-reports.party-statement', 'person-lines-fill', __('Party statement'), __('A client\'s, supplier\'s or shipping agent\'s postings, with opening and running balance.'), ''],
         ['finance-reports.ageing', 'hourglass-split', __('Ageing'), __('Who owes what, and for how long: receivables and payables by age, per currency.'), 'gold'],
     ],
     __('Cash') => [

@@ -23,6 +23,11 @@ Route::post('shipments/{shipment}/containers', [ContainerController::class, 'sto
     ->whereNumber('shipment')->middleware('can:containers.edit')->name('containers.store');
 Route::get('containers/{container}/packing-list', [ContainerController::class, 'packingList'])
     ->whereNumber('container')->middleware('can:containers.view')->name('containers.packing-list');
+// S5 1.6: the loading plan, before loading; printable to send or keep.
+Route::put('containers/{container}/plan', [ContainerController::class, 'savePlan'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.plan.update');
+Route::get('containers/{container}/plan', [ContainerController::class, 'printPlan'])
+    ->whereNumber('container')->middleware('can:containers.view')->name('containers.plan.print');
 Route::get('containers/{container}/commercial-invoice', [ContainerController::class, 'commercialInvoice'])
     ->whereNumber('container')->middleware(['can:containers.view', 'can:proforma_invoices.view'])->name('containers.commercial-invoice');
 

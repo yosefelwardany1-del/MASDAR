@@ -104,7 +104,12 @@ Single company: there is no multi-company layer (a guard test fails on a `compan
 
 - `config/screens.php` is the ONE screen registry. Each screen has a key, an English label
   (shown through `__()`), route, sidebar group, icon and its levels. It drives the sidebar AND
-  the permissions.
+  the permissions. Its order and groups follow the structure MASDAR sent (spec §5.9, S5): Dashboard,
+  Operations, Customers/suppliers/shipping agents (`parties`), Accounting, Marketing &
+  development, then HR and Administration; `MenuStructureTest` holds it. A new screen goes under
+  the S5 section that holds it. Screens use S5's names: Proforma invoices (PI), Order contracts
+  (OC, the table `supplier_orders`), Goods received (GRN), Containers, Shipping agents (the parties
+  of kind `shipping_company`); routes and tables keep their names.
 - Permissions are `{screen}.{level}`, levels cumulative: `view` ⊂ `edit` ⊂ `approve`
   (`App\Security\Screens::grantsFor`). Screens marked `signed_in` need sign-in only.
 - MASDAR's roles (`App\Security\Roles`, spec §6): `manager` (every screen), `sales`,
@@ -158,9 +163,9 @@ tables through one service; the others only read them or call that service.
 | Clients, suppliers, shipping companies, CRM | `clients.*`, `suppliers.*`, `shipping-companies.*`, `crm.*` (overview, `.pipeline`, `.activity`, `.tasks`) | `Parties\PartyService` (also client_stage_changes), `Crm\CrmService`; `Crm\CrmQueries` (read-only) |
 | Products | `products.*`, `products.photo` | `Products\ProductService` |
 | Quotations | `quotations.*` (incl. `.print`, `.convert` into a draft PI) | `Quotations\QuotationService` |
-| Proforma invoices — the sales orders | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Sales orders (PI)" | `ProformaInvoices\ProformaInvoiceService` |
-| Order follow-up — the purchase orders | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual purchase contract), `goods-receipts.*`; menu "Purchase orders" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
-| Container follow-up | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService}` |
+| Proforma invoices (PI) | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Proforma invoices (PI)" | `ProformaInvoices\ProformaInvoiceService` |
+| Order follow-up — the order contracts (OC) | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual order contract), `goods-receipts.*`; menu "Order contracts" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
+| Containers | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client, `.plan.*` the loading plan), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService,ContainerPlanService}`; `ContainerPlanQueries` (read-only) |
 | Money | `payments.*`, `money-accounts.*`, `fx-rates.*` | `Finance\{PaymentService,MoneyAccountService,FxRateService}` |
 | Accounting | `accounting.*` (chart, rules, periods, journal, the posting queue), `finance-reports.*` | `Accounting\{PostingService,ChartOfAccountsService,PeriodService}` |
 | Lists & options, home, alerts | `configuration.*`, `dashboard`, `masdar:daily-alerts` | `Configuration\*`, `Dashboard\AttentionQueries` (read-only) |
@@ -208,6 +213,8 @@ postable accounts, outside a closed period, and never changes after.
   `client_stage_changes` by `PartyService`) and the stage its latest PI reached in the
   documents. Stages marked `from_documents` on the client_stage list are never typed
   (`PartyService` refuses them); `closed` ones are not chased. Use this, not `parties.stage`.
+- An order's whole path (S5 1.10, on the PI page): `Orders\OrderStatus::for($pi, $viewer)` — the stage
+  (`CrmQueries::stagesOfPis`), order contracts and their steps, cartons per line, containers.
 - Attention (home page and `masdar:daily-alerts`): `Dashboard\AttentionQueries` covers late and
   due steps, containers late or arriving soon, PIs booked to ship but not paid in full, and tasks.
 
@@ -226,7 +233,9 @@ renders through its own print action, so the print page's checks decide who sees
 must stay self-contained (inline CSS) for that.
 
 Factory quotes: `Sourcing\SourcingService` (sourcing_requests, supplier_quotes; a chosen quote goes
-onto a quotation through `QuotationService::addLine`). Analysis: `Reports\AnalyticsQueries`
+onto a quotation through `QuotationService::addLine`, or onto a PI through `toPi` →
+`ProformaInvoiceService::addLine`, priced by `Sourcing\PiPricing`: factory price × rate × (1 + margin) +
+other costs; `sourcing_requests.pi_line_id`, one destination only). Analysis: `Reports\AnalyticsQueries`
 (read-only), charts in `resources/views/analytics/_bars` and `_columns`, styles in
 `resources/css/screens/analytics.css`.
 
@@ -289,3 +298,34 @@ properties, and keep text contrast at 4.5:1.
 `tests/Feature/Integration/` holds the cross-module tests. `OrderToCashTest` runs one order
 through every module. Keep it green.
 
+## Bug-fix brief (2026-11-19)
+
+B01–B33 of MASDAR's test report, one commit each with its test; the decisions are in the spec's
+§12 Readings (dated 2026-11-19). Rules they added that new work follows:
+
+- **Messages:** every refusal is said next to its field, never only at the top. A page with several
+  forms for the same fields names each with a hidden `_form` (quotation lines); a collapsible box
+  holding a form opens when it was refused. Database refusals go through
+  `Support\Database\Refusal` (plain words, details in the log); server setup problems through
+  `Support\SetupNotice` (details for `system_admin` only). No spec question numbers on screens.
+- **Stored text:** what the system stores for a person to read later is a `Support\Text` (key +
+  parameters), rendered in the reader's language: `NotificationService::send` takes Text. Lookup
+  entries go in as `Text::lookup`, a person's own words as `Text::plain`.
+- **Translations:** `lang/ar` and `lang/zh_CN` hold Laravel's own validation, sign-in and password
+  messages (without `:attribute`). `TranslationsTest` also scans `Text::of`/`Text::choice` and fails
+  on a key joined from a prefix and a code (`__('import.'.$status)`): give each value its own key.
+  The pagination views are published (`resources/views/vendor/pagination`).
+- **Dates and periods:** payments, FX rates, receipts, birth dates and payroll months are never ahead
+  of today by the app's clock; `Accounting\OpenPeriods::assert` refuses a date in a closed period at
+  entry. The financial year starts at `BusinessSetting::financialYearStart($date)`.
+- **Money:** to the cent, prices to 4 decimals (B09); a payment never overpays its document (B05) nor
+  overdraws its account unless `money_accounts.allow_negative` (B06); nobody approves their own
+  payment while `payments_approved_by_another` is on (B16); a counter account comes from
+  `PaymentQueries::counterAccounts($kind)` (B29).
+- **New settings** (Business options): `orders_from_issued_pi`, `payments_approved_by_another`,
+  `part_cartons_allowed`, `counter_types_expense|other_in|other_out`, `financial_year_start_month`.
+- **New PostgreSQL gates** (migrations `2026_11_19_*`): PI cancel and confirm, note limits, money
+  accounts never negative, FX rates never ahead or deleted once used, cents checks, claim agreed
+  within claimed, container events in order, own-payment approval, closed periods at entry, bank
+  statements once, money account names per currency, sample events in order, whole cartons, one-
+  account manual entries, counter accounts that fit.

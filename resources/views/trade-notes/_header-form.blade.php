@@ -14,7 +14,7 @@
         </div>
     @else
         <div class="col-md-6">
-            <label class="form-label" for="supplier_order_id">{{ __('On the purchase order') }}</label>
+            <label class="form-label" for="supplier_order_id">{{ __('On the order contract') }}</label>
             <select id="supplier_order_id" name="supplier_order_id" class="form-select @error('supplier_order_id') is-invalid @enderror">
                 <option value="">{{ __('None') }}</option>
                 @foreach($orders as $o)<option value="{{ $o->id }}" @selected((int) $v('supplier_order_id') === $o->id)>{{ $o->number }} · {{ $o->supplier?->name }} · {{ $o->currency }}</option>@endforeach

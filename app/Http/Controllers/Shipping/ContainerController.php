@@ -9,6 +9,8 @@ use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Setting;
 use App\Models\Shipment;
+use App\Services\Shipping\ContainerPlanQueries;
+use App\Services\Shipping\ContainerPlanService;
 use App\Services\Shipping\ShipmentService;
 use App\Services\Shipping\ShippingQueries;
 use App\Support\Access\Visibility;
@@ -81,6 +83,33 @@ class ContainerController extends Controller
             'modes' => $this->queries->names('shipping_mode'),
             'ports' => $this->queries->names('port'),
             'statusSorts' => $this->statusSorts(),
+            'plan' => $plan = app(ContainerPlanQueries::class)->lines($container, $clientIds),
+            'planTotals' => app(ContainerPlanQueries::class)->totals($plan, $row),
+        ]);
+    }
+
+    /** S5 1.6: save the loading plan — cartons per order line, before loading. */
+    public function savePlan(Request $request, Container $container, ContainerPlanService $plans)
+    {
+        abort_unless($this->queries->canSeeContainer($request->user(), $container), 404);
+        $request->validate(['plan' => ['array', 'max:500']]);
+        $plans->save($container, (array) $request->input('plan', []), $request->user());
+
+        return redirect()->to(route('containers.show', $container).'#plan')->with('success', __('Plan saved.'));
+    }
+
+    /** The planned list, printable (English, like the packing list). */
+    public function printPlan(Request $request, Container $container, ContainerPlanQueries $plans)
+    {
+        $user = $request->user();
+        abort_unless($this->queries->canSeeContainer($user, $container), 404);
+        $lines = $plans->lines($container, $this->queries->visibleClientIds($user))->filter(fn ($l) => bccomp((string) $l->planned, '0', 4) > 0)->values();
+        $english = fn (string $list, ?string $code) => $code ? (Lookup::query()->where('list', $list)->where('code', $code)->value('name') ?? $code) : '';
+
+        return view('containers.plan-print', [
+            'container' => $container, 'shipment' => $container->shipment, 'lines' => $lines,
+            'totals' => $plans->totals($lines, $this->queries->boardRow($container)),
+            'company' => Setting::current(), 'type' => $english('container_type', $container->container_type),
         ]);
     }
 

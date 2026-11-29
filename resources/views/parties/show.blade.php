@@ -106,7 +106,7 @@
         @endif
 
         @if($party->is_shipping)
-            <div class="app-details__item"><dt>{{ __('Kind of shipping company') }}</dt><dd>{{ $label('shipping_company_kind', $party->shipping_kind) }}</dd></div>
+            <div class="app-details__item"><dt>{{ __('Kind of shipping agent') }}</dt><dd>{{ $label('shipping_company_kind', $party->shipping_kind) }}</dd></div>
         @endif
 
         @if($party->is_supplier)
