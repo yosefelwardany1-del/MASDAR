@@ -17,6 +17,7 @@ use App\Services\Samples\SampleService;
 use App\Services\SupplierOrders\FollowUpBoard;
 use App\Services\SupplierOrders\OrderGates;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\SupplierOrders\ReceiptGates;
 use App\Services\SupplierOrders\SupplierOrderService;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
@@ -218,7 +219,20 @@ class SupplierOrderController extends Controller
                 ->mapWithKeys(fn ($s) => [$s->code => $gates->step($order, $s)]),
             'sampleRows' => ['before' => $gates->samplesNeeded($order, 'before'), 'after' => $gates->samplesNeeded($order, 'after')],
             'maySample' => $user->can('samples.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
+            'marksLines' => app(ReceiptGates::class)->linesNeedingMarks($order),
+            'missingMarks' => app(ReceiptGates::class)->missingMarks($order),
+            'mayAskMarks' => $user->can('supplier_orders.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
         ]);
+    }
+
+    /** S7 2.6: ask the factory for the packing photos and shipping marks the items need (a notice). */
+    public function requestMarks(Request $request, SupplierOrder $supplierOrder)
+    {
+        abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
+        $this->orders->askForMarks($supplierOrder, $request->user());
+
+        return redirect()->to(route('supplier-orders.show', $supplierOrder).'#marks')
+            ->with('success', __('Asked for. The factory\'s notice is waiting on Notices to send.'));
     }
 
     /** S7 2.5: the factory is asked for the samples this order owes at a stage, and told by a notice. */
@@ -339,6 +353,7 @@ class SupplierOrderController extends Controller
             $prefix.'currency' => ['required', 'string', Rule::in(array_keys(Lookup::options('currency')))],
             $prefix.'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             $prefix.'payment_terms' => ['nullable', 'string', 'max:255'],
+            $prefix.'payment_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             $prefix.'notes' => ['nullable', 'string', 'max:5000'],
             // S5 1.7: loads at the factory or from one of MASDAR's warehouses.
             $prefix.'load_from' => ['nullable', 'string', Rule::in(array_keys(SupplierOrder::loadFromOptions()))],

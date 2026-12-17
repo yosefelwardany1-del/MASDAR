@@ -12,6 +12,7 @@ use App\Services\Shipping\WarehouseStock;
 use App\Services\SupplierOrders\FollowUpBoard;
 use App\Services\SupplierOrders\GoodsReceiptService;
 use App\Services\SupplierOrders\Quantity;
+use App\Services\SupplierOrders\ReceiptGates;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -73,6 +74,7 @@ class GoodsReceiptController extends Controller
                 ->when($supplier > 0, fn ($q) => $q->where('supplier_id', $supplier))
                 ->orderBy('number')->get(['id', 'number']),
             'canSeeOrders' => $user->can('supplier_orders.view'),
+            'receiptGates' => app(ReceiptGates::class),
         ]);
     }
 
@@ -87,11 +89,13 @@ class GoodsReceiptController extends Controller
             'measured_kg' => ['nullable', 'numeric', 'decimal:0,4', 'min:0'],
             'location' => ['nullable', 'string', 'max:120'],
             'note' => ['nullable', 'string', 'max:2000'],
+            // S7 2.7: asked for when the order has no payment term yet (the service says so next to the field).
+            'payment_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ]);
         $line = SupplierOrderLine::with('supplierOrder')->findOrFail($data['supplier_order_line_id']);
         $this->abortUnlessVisible($line, $request->user());
 
-        $this->receipts->receive($line, $data, $request->user());
+        $this->receipts->receive($line, $data + ['warnings_seen' => $request->boolean('warnings_seen')], $request->user());
 
         return back()->with('success', __(':cartons cartons received for :number.', [
             'cartons' => Quantity::trim($data['cartons']), 'number' => $line->supplierOrder->number,

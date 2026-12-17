@@ -317,6 +317,10 @@
                 // S5 1.7: where its goods load.
                 $details[__('Loads from')] = $order->loadFromLabel() ?? new HtmlString('<span class="text-muted">'.e(__('Not decided yet')).'</span>');
                 $details[__('Payment terms')] = $order->payment_terms ?: '—';
+                // S7 2.7: the days after receipt the factory is paid in, set at the latest when goods arrive.
+                $details[__('Paid in')] = $order->payment_days !== null
+                    ? trans_choice('{0} On receipt|{1} :count day after receipt|[2,*] :count days after receipt', $order->payment_days, ['count' => $order->payment_days])
+                    : new HtmlString('<span class="text-muted">'.e(__('Set at receipt')).'</span>');
                 $details[__('Merchandiser')] = $order->merchandiser?->name ?? '—';
                 $details[__('Created by')] = new HtmlString(e($order->creator?->name).' · <span class="app-num">'.e($order->created_at?->format('Y-m-d')).'</span>');
             @endphp
@@ -344,7 +348,7 @@
                     @error('merchandiser_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                 </form>
 
-                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'notes', 'load_from'])) open @endif>
+                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'payment_days', 'notes', 'load_from'])) open @endif>
                     <summary class="btn btn-sm btn-light"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit the order') }}</summary>
                     <form method="POST" action="{{ route('supplier-orders.update', $order) }}" class="row g-2 mt-2">
                         @csrf @method('PUT')
@@ -378,10 +382,15 @@
                             @error('load_from')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <div class="form-text" id="load_from-help">{{ __('Straight into the container at the factory, or first to one of MASDAR\'s warehouses (the list is on Lists & options).') }}</div>
                         </div>
-                        <div class="col-12">
+                        <div class="col-sm-8">
                             <label class="form-label" for="payment_terms">{{ __('Payment terms') }}</label>
                             <input id="payment_terms" name="payment_terms" maxlength="255" class="form-control form-control-sm @error('payment_terms') is-invalid @enderror" value="{{ old('payment_terms', $order->payment_terms) }}">
                             @error('payment_terms')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label" for="payment_days">{{ __('Paid in (days after receipt)') }}</label>
+                            <input id="payment_days" type="number" min="0" max="365" step="1" name="payment_days" class="form-control form-control-sm @error('payment_days') is-invalid @enderror" value="{{ old('payment_days', $order->payment_days) }}" dir="ltr">
+                            @error('payment_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="notes">{{ __('Notes') }}</label>
@@ -556,6 +565,38 @@
     </x-section>
 @endif
 
+{{-- S7 2.6: items that need the factory's packing photos and shipping marks are received only once both are filed here. --}}
+@if($marksLines->isNotEmpty())
+    <x-section :title="__('Packing photos and shipping marks')" icon="tags" class="mt-3" id="marks"
+               :subtitle="__('The warehouse receives these items only once the factory has sent both.')">
+        <ul class="list-unstyled mb-2">
+            @foreach($marksLines as $l)
+                <li>{{ $l->piLine?->product ? $l->piLine->product->code.' '.$l->piLine->product->name : $l->piLine?->description }}</li>
+            @endforeach
+        </ul>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            @foreach(\App\Services\SupplierOrders\ReceiptGates::MARK_KINDS as $kind)
+                @if(in_array($kind, $missingMarks, true))
+                    <x-status tone="late" icon="x-circle">{{ $order->attachmentKinds()[$kind] }}: {{ __('not sent yet') }}</x-status>
+                @else
+                    <x-status tone="done" icon="check-circle">{{ $order->attachmentKinds()[$kind] }}: {{ __('filed') }}</x-status>
+                @endif
+            @endforeach
+        </div>
+        @if($missingMarks !== [])
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @if($seeSuppliers)<a href="#attachments" class="btn btn-sm btn-light"><i class="bi bi-paperclip" aria-hidden="true"></i>{{ __('File them under Attachments, with their kind') }}</a>@endif
+                @if($mayAskMarks)
+                    <form method="POST" action="{{ route('supplier-orders.marks.request', $order) }}">
+                        @csrf
+                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send" aria-hidden="true"></i>{{ __('Ask the factory for them') }}</button>
+                    </form>
+                @endif
+            </div>
+        @endif
+    </x-section>
+@endif
+
 {{-- Every step event, newest first: the log is append-only, so this is the full story. --}}
 <x-section :title="__('Step history')" icon="clock-history" flush class="mt-3">
     <div class="table-responsive">
@@ -600,7 +641,7 @@
 
 {{-- The documents (stamped contract, sample photos, artwork) carry supplier details and prices. --}}
 @if($seeSuppliers)
-    @include('partials.attachments', ['attachable' => $order, 'type' => 'supplier-orders'])
+    <div id="attachments">@include('partials.attachments', ['attachable' => $order, 'type' => 'supplier-orders'])</div>
 @endif
 @endsection
 

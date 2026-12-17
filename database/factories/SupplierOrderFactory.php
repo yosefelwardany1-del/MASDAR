@@ -21,6 +21,8 @@ class SupplierOrderFactory extends Factory
             'confirmation_date' => now()->toDateString(),
             'delivery_date' => now()->addDays(30)->toDateString(),
             'currency' => 'CNY',
+            // S7 2.7: a payment term, set by the time goods are received.
+            'payment_days' => 30,
             'created_by' => User::factory(),
         ];
     }

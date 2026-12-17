@@ -3,10 +3,14 @@
 namespace App\Services\SupplierOrders;
 
 use App\Models\GoodsReceipt;
+use App\Models\PartyNotice;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Notices\NoticeService;
+use App\Services\Shipping\WarehouseStock;
 use App\Support\Audit\AuditTrail;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +30,11 @@ class GoodsReceiptService
     public function __construct(private OrderStepService $steps) {}
 
     /**
-     * @param  array{received_on?: string, cartons: string|int, inspection_result: string, measured_cbm?: ?string, measured_kg?: ?string, location?: ?string, note?: ?string}  $data
+     * S7 2.6–2.7: an item that needs them is received only once the factory's packing photos and
+     * shipping marks are filed (ReceiptGates); the order's payment term is set by now, from
+     * $data['payment_days'] when the order has none; the client is told what came in.
+     *
+     * @param  array{received_on?: string, cartons: string|int, inspection_result: string, measured_cbm?: ?string, measured_kg?: ?string, location?: ?string, note?: ?string, payment_days?: int|string|null, warnings_seen?: bool}  $data
      */
     public function receive(SupplierOrderLine $line, array $data, User $by): GoodsReceipt
     {
@@ -43,6 +51,14 @@ class GoodsReceiptService
             $order = SupplierOrder::query()->whereKey($line->supplier_order_id)->lockForUpdate()->firstOrFail();
             if ($order->status !== 'open') {
                 throw ValidationException::withMessages(['cartons' => __('This order is not open. Reopen it to receive goods.')]);
+            }
+            app(ReceiptGates::class)->receive($line)->assert((bool) ($data['warnings_seen'] ?? false));
+            if ($order->payment_days === null) {
+                $days = $data['payment_days'] ?? null;
+                if ($days === null || $days === '' || ! ctype_digit((string) $days)) {
+                    throw ValidationException::withMessages(['payment_days' => __('Set the payment term: the days after receipt the factory is paid in.')]);
+                }
+                app(SupplierOrderService::class)->setPaymentDays($order, (int) $days, $by);
             }
 
             $receipt = GoodsReceipt::create([
@@ -63,9 +79,52 @@ class GoodsReceiptService
             if ($this->isFullyReceived($order)) {
                 $this->steps->recordAutomatic($order, 'receive_goods', $by, 'All cartons received', null, $receivedOn);
             }
+            $this->tellClient($receipt, $by);
 
             return $receipt;
         });
+    }
+
+    /**
+     * S7 2.6: the client is told what came in, with its actual volume and weight, and all their
+     * goods in the warehouses to date. One notice per client and day: a receipt later that day
+     * replaces the notice not yet sent (it is cancelled), and covers every receipt of the day
+     * after the last notice that was sent.
+     */
+    private function tellClient(GoodsReceipt $receipt, User $by): void
+    {
+        $line = SupplierOrderLine::query()->with('piLine.proformaInvoice.client')->find($receipt->supplier_order_line_id);
+        $client = $line?->piLine?->proformaInvoice?->client;
+        if (! $client) {
+            return;
+        }
+        $on = $receipt->received_on->toDateString();
+        $prefix = 'goods_received:'.$client->id.':'.$on.':';
+        $earlier = PartyNotice::query()->where('party_id', $client->id)->where('event', 'goods_received')
+            ->where('dedupe_key', 'like', $prefix.'%')->get();
+        $sentUpTo = (int) $earlier->whereNotNull('sent_at')->map(fn (PartyNotice $n) => (int) substr((string) $n->dedupe_key, strlen($prefix)))->max();
+        $receipts = GoodsReceipt::query()->whereNull('corrects_receipt_id')->whereDate('received_on', $on)->where('id', '>', $sentUpTo)
+            ->whereHas('line.piLine.proformaInvoice', fn ($q) => $q->where('client_id', $client->id))
+            ->with('line.piLine.product', 'line.piLine.proformaInvoice')->orderBy('id')->get();
+
+        $notices = app(NoticeService::class);
+        $earlier->filter(fn (PartyNotice $n) => $n->isOpen())->each(fn (PartyNotice $n) => $notices->cancel($n, $by));
+
+        $parts = [Text::of('We received your goods in our warehouse on :date:', ['date' => $on])];
+        foreach ($receipts as $r) {
+            $piLine = $r->line->piLine;
+            $cbm = $r->measured_cbm !== null ? (string) $r->measured_cbm : bcmul((string) $r->cartons, (string) $piLine->cbm_per_carton, 4);
+            $kg = $r->measured_kg !== null ? (string) $r->measured_kg : bcmul((string) $r->cartons, (string) $piLine->kg_per_carton, 4);
+            $parts[] = Text::of('- :item (:pi): :cartons cartons, :cbm CBM, :kg kg.', [
+                'item' => trim(($piLine->product?->name ?? '') ?: (string) $piLine->description), 'pi' => $piLine->proformaInvoice?->reference(),
+                'cartons' => Quantity::trim((string) $r->cartons), 'cbm' => Quantity::trim(bcadd($cbm, '0', 3)), 'kg' => Quantity::trim(bcadd($kg, '0', 1)),
+            ]);
+        }
+        $total = app(WarehouseStock::class)->totalsForClient($client->id);
+        $parts[] = Text::of('All your goods in our warehouses now: :cartons cartons, :cbm CBM, :kg kg.', [
+            'cartons' => Quantity::trim($total['cartons']), 'cbm' => Quantity::trim(bcadd($total['cbm'], '0', 3)), 'kg' => Quantity::trim(bcadd($total['kg'], '0', 1)),
+        ]);
+        $notices->notify($client, 'goods_received', Text::join($parts, "\n"), $receipt, $prefix.$receipt->id, $by);
     }
 
     /**

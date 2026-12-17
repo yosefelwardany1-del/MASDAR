@@ -112,6 +112,8 @@
                                 @csrf
                                 <input type="hidden" name="supplier_order_line_id" value="{{ $line->id }}">
                                 <div class="app-fu-panel-title">{{ __('Receive :item', ['item' => $line->piLine?->product?->name ?: $line->piLine?->description]) }}</div>
+                                @php $gate = $line->piLine?->needs_marks ? $receiptGates->receive($line) : null; @endphp
+                                @if($gate && $gate->items() !== [])<x-gate :result="$gate" class="mb-2" />@endif
                                 <div class="row g-2">
                                     <div class="col-6 col-md-3 col-lg-2">
                                         <label class="form-label" for="r{{ $line->id }}-date">{{ __('Date') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
@@ -146,13 +148,21 @@
                                                value="{{ $isOpen ? old('location') : ($order?->load_from && $order->load_from !== 'factory' ? $order->loadFromLabel() : '') }}">
                                         @if($isOpen)@error('location')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
                                     </div>
-                                    <div class="col-12 col-md-6 col-lg-8">
+                                    @if($order->payment_days === null)
+                                        <div class="col-6 col-md-3 col-lg-2">
+                                            <label class="form-label" for="r{{ $line->id }}-days">{{ __('Paid in (days after receipt)') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
+                                            <input id="r{{ $line->id }}-days" type="number" name="payment_days" required min="0" max="365" step="1" class="form-control form-control-sm @if($isOpen && $errors->has('payment_days')) is-invalid @endif" dir="ltr" value="{{ $isOpen ? old('payment_days') : '' }}" aria-describedby="r{{ $line->id }}-days-help">
+                                            @if($isOpen)@error('payment_days')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
+                                            <div class="form-text" id="r{{ $line->id }}-days-help">{{ __('Set once for the order contract.') }}</div>
+                                        </div>
+                                    @endif
+                                    <div class="col-12 col-md-6 @if($order->payment_days === null) col-lg-6 @else col-lg-8 @endif">
                                         <label class="form-label" for="r{{ $line->id }}-note">{{ __('Note') }}</label>
                                         <input id="r{{ $line->id }}-note" name="note" maxlength="2000" class="form-control form-control-sm" value="{{ $isOpen ? old('note') : '' }}">
                                     </div>
                                 </div>
                                 <div class="app-fu-formactions mt-3">
-                                    <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ __('Record receipt') }}</button>
+                                    <button class="btn btn-sm btn-primary" @disabled($gate && $gate->blocking() !== [])><i class="bi bi-check-lg" aria-hidden="true"></i>{{ __('Record receipt') }}</button>
                                     <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#receive-{{ $line->id }}">{{ __('Cancel') }}</button>
                                 </div>
                             </form>

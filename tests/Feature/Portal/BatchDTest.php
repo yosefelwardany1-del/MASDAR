@@ -123,7 +123,7 @@ class BatchDTest extends TestCase
     {
         $this->assertCount(0, app(WarehouseStock::class)->lines($this->manager), 'the first factory\'s goods are all loaded');
         $order = SupplierOrder::query()->whereHas('supplier', fn ($q) => $q->where('name', 'Jinhua Steelware Co., Ltd.'))->sole();
-        app(GoodsReceiptService::class)->receive($order->lines->first(), ['received_on' => now()->subDays(20)->toDateString(), 'cartons' => '60', 'inspection_result' => 'pass', 'location' => 'Bay 3'], $this->manager);
+        app(GoodsReceiptService::class)->receive($order->lines->first(), ['received_on' => now()->subDays(20)->toDateString(), 'cartons' => '60', 'inspection_result' => 'pass', 'location' => 'Bay 3', 'payment_days' => 30], $this->manager);
         $lines = app(WarehouseStock::class)->lines($this->manager);
         $this->assertCount(1, $lines);
         $this->assertSame(['60.0000', 'Bay 3', 20], [$lines->first()->in_stock, $lines->first()->location, $lines->first()->days]);

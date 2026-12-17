@@ -75,7 +75,7 @@ class OrderToCashTest extends TestCase
 
         // 4. Goods received and inspected: the receive-goods step completes itself.
         foreach ($order->lines as $line) {
-            app(GoodsReceiptService::class)->receive($line, ['received_on' => now()->toDateString(), 'cartons' => (string) $line->cartons, 'inspection_result' => 'pass'], $manager);
+            app(GoodsReceiptService::class)->receive($line, ['received_on' => now()->toDateString(), 'cartons' => (string) $line->cartons, 'inspection_result' => 'pass', 'payment_days' => 30], $manager);
         }
         $steps = app(OrderStepService::class);
         $this->assertTrue($steps->isDone($order, OrderStepDefinition::where('code', 'receive_goods')->first()));

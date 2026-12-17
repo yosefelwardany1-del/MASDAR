@@ -23,6 +23,8 @@ Route::prefix('supplier-orders/{supplierOrder}')->whereNumber('supplierOrder')->
 
     Route::middleware('can:supplier_orders.edit')->group(function () {
         Route::put('/', [SupplierOrderController::class, 'update'])->name('update');
+        // S7 2.6: ask the factory for the packing photos and shipping marks (a notice).
+        Route::post('marks', [SupplierOrderController::class, 'requestMarks'])->name('marks.request');
         Route::post('delivery-date', [SupplierOrderController::class, 'changeDeliveryDate'])->name('delivery-date');
         Route::put('merchandiser', [SupplierOrderController::class, 'assignMerchandiser'])->name('merchandiser');
         Route::post('complete', [SupplierOrderController::class, 'complete'])->name('complete');

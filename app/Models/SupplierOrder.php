@@ -26,7 +26,22 @@ class SupplierOrder extends Model
 
     protected function casts(): array
     {
-        return ['confirmation_date' => 'date', 'delivery_date' => 'date', 'deposit_percent' => 'decimal:2'];
+        return ['confirmation_date' => 'date', 'delivery_date' => 'date', 'deposit_percent' => 'decimal:2', 'payment_days' => 'integer'];
+    }
+
+    /** What an order's files are (S7 2.6: the factory's packing photos and shipping marks are asked for by kind). */
+    public function attachmentKinds(): array
+    {
+        return [
+            'contract' => __('Order contract'), 'packing_photos' => __('Packing photos'), 'shipping_marks' => __('Shipping marks'),
+            'tax_invoice' => __('Tax invoice'), 'document' => __('Document'),
+        ];
+    }
+
+    /** When the factory is paid for goods received on $receivedOn, once a payment term is set. */
+    public function paymentDueOn(\DateTimeInterface|string $receivedOn): ?Carbon
+    {
+        return $this->payment_days === null ? null : Carbon::parse($receivedOn)->startOfDay()->addDays($this->payment_days);
     }
 
     public function attachmentModule(): string

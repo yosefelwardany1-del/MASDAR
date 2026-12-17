@@ -4,17 +4,21 @@ namespace App\Services\SupplierOrders;
 
 use App\Models\BusinessSetting;
 use App\Models\Party;
+use App\Models\PartyNotice;
 use App\Models\PiLine;
 use App\Models\ProformaInvoice;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderDateChange;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Numbering\NumberingService;
+use App\Support\Access\Visibility;
 use App\Support\Audit\AuditTrail;
 use App\Support\Text;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -55,7 +59,7 @@ class SupplierOrderService
     }
 
     /** The header fields a person edits (the delivery date and merchandiser have their own writers). */
-    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'notes', 'load_from'];
+    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'payment_days', 'notes', 'load_from'];
 
     public function __construct(private NumberingService $numbers) {}
 
@@ -200,6 +204,11 @@ class SupplierOrderService
             if (array_key_exists('currency', $values) && $values['currency'] === null) {
                 throw ValidationException::withMessages(['currency' => __('Pick a currency.')]);
             }
+            // S7 2.7: once goods are in, the payment term stays set (it dates what is due).
+            if (array_key_exists('payment_days', $values) && $values['payment_days'] === null && $order->payment_days !== null
+                && DB::table('goods_receipts as g')->join('supplier_order_lines as l', 'l.id', '=', 'g.supplier_order_line_id')->where('l.supplier_order_id', $order->id)->exists()) {
+                throw ValidationException::withMessages(['payment_days' => __('Goods are received on this order: its payment term stays set.')]);
+            }
 
             $old = $order->only($fields);
             $order->update($values);
@@ -207,6 +216,51 @@ class SupplierOrderService
 
             return $order;
         });
+    }
+
+    /**
+     * S7 2.7: the payment term, asked for when the first goods are received if it was not set on
+     * the order before. Called by GoodsReceiptService inside its transaction.
+     */
+    public function setPaymentDays(SupplierOrder $order, int $days, User $by): SupplierOrder
+    {
+        if ($days < 0 || $days > 365) {
+            throw ValidationException::withMessages(['payment_days' => __('The payment term is between 0 and 365 days.')]);
+        }
+        $old = $order->only('payment_days');
+        $order->update(['payment_days' => $days]);
+        AuditTrail::record('updated', $order, $old, ['payment_days' => $days]);
+
+        return $order;
+    }
+
+    /**
+     * S7 2.6: ask the factory for the packing photos and shipping marks still missing (a notice in
+     * its language, once a day per order). Only those who see suppliers write to one.
+     */
+    public function askForMarks(SupplierOrder $order, User $by): PartyNotice
+    {
+        if (! $by->can('supplier_orders.edit') || ! Visibility::canSeeSupplierPrices($by)) {
+            throw new AuthorizationException(__('You may not do this.'));
+        }
+        $gates = app(ReceiptGates::class);
+        $missing = $gates->missingMarks($order);
+        $lines = $gates->linesNeedingMarks($order);
+        if ($lines->isEmpty() || $missing === []) {
+            throw ValidationException::withMessages(['marks' => __('Nothing is missing: both are filed.')]);
+        }
+        $factory = $order->supplier()->firstOrFail();
+        $chinese = NoticeService::localeFor($factory) === 'zh_CN';
+        $items = $lines->map(fn ($l) => $l->piLine?->product
+            ? trim($l->piLine->product->code.' '.($chinese && filled($l->piLine->product->name_local) ? $l->piLine->product->name_local : $l->piLine->product->name))
+            : (string) $l->piLine?->description)->unique()->implode('; ');
+        $what = match (true) {
+            count($missing) === 2 => Text::of('Please send the packing photos and the shipping marks for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+            $missing === ['packing_photos'] => Text::of('Please send the packing photos for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+            default => Text::of('Please send the shipping marks for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+        };
+
+        return app(NoticeService::class)->notify($factory, 'marks_request', $what, $order, 'marks_request:'.$order->id.':'.now()->toDateString(), $by);
     }
 
     /**

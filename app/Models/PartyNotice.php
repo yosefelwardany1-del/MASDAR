@@ -49,6 +49,7 @@ class PartyNotice extends Model
             'design_request' => __('Design requested'),
             'sample_request' => __('Sample requested'),
             'sample_rejected' => __('Sample rejected'),
+            'marks_request' => __('Packing photos and shipping marks requested'),
             'goods_received' => __('Goods received'),
             'goods_loaded' => __('Goods loaded'),
             'freight_request' => __('Freight prices requested'),

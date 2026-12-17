@@ -365,4 +365,9 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   `samples.supplier_order_id`). `SampleService::requestForOrder` asks the factory (a notice);
   `SampleService::record` completes the step on the last approval, reopens it when an approval is
   reopened, and tells the factory why a sample was rejected (the reason is required).
+- **Receipt gates** (`SupplierOrders\ReceiptGates`): a line whose PI line `needs_marks` is received
+  only once the order has attachments of kinds `packing_photos` and `shipping_marks`
+  (`SupplierOrderService::askForMarks` asks the factory). The order's `payment_days` is set at the
+  first receipt at the latest (`setPaymentDays`) and stays once goods are in. `GoodsReceiptService`
+  tells the client (one notice per client and day, `WarehouseStock::totalsForClient`).
 
