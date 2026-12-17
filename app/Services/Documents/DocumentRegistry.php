@@ -16,6 +16,8 @@ use App\Models\ServiceInvoice;
 use App\Models\SupplierOrder;
 use App\Models\TradeNote;
 use App\Models\User;
+use App\Services\SupplierOrders\OrderGates;
+use App\Services\Workflow\GateResult;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -111,6 +113,15 @@ class DocumentRegistry
     }
 
     /** The party it goes to, when there is one: the client, or the factory. */
+    /** S7 (spec §5.10): what is checked before the document goes out, when anything is. */
+    public function gate(string $type, Model $model): ?GateResult
+    {
+        return match (true) {
+            $model instanceof SupplierOrder && $type === 'purchase-contract' => app(OrderGates::class)->send($model),
+            default => null,
+        };
+    }
+
     public function party(string $type, Model $model, Request $request): ?Party
     {
         return match ($type) {

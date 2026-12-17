@@ -118,6 +118,11 @@
     </div>
 </section>
 
+{{-- S7 2.4: what sending the contract checks, shown while it has something to say. --}}
+@if($order->isOpen() && $sendGate->items() !== [])
+    <x-gate :result="$sendGate" class="mb-3" />
+@endif
+
 <div class="row g-3 align-items-start">
     {{-- The steps (S2's columns) as a vertical stepper: state, dates and the actions beside each. --}}
     <div class="col-xl-8">
@@ -210,6 +215,9 @@
                                                     </div>
                                                 </div>
                                                 @if($panel === 'done')@error('step')<div class="text-danger small mt-2">{{ $message }}</div>@enderror @endif
+                                                @if(isset($stepGates[$step->code]) && ($stepGates[$step->code]->items() !== [] || ($panel === 'done' && $errors->has('gate'))))
+                                                    <x-gate :result="$stepGates[$step->code]" :go-on="'s'.$step->id" class="mt-2" />
+                                                @endif
                                                 <div class="app-fu-formactions mt-3">
                                                     <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ __('Save') }}</button>
                                                     <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#step-{{ $step->id }}-done">{{ __('Cancel') }}</button>
@@ -504,6 +512,49 @@
         </table>
     </div>
 </x-section>
+
+{{-- S7 2.5: the samples this order asks of the factory, before and after production. --}}
+@if($sampleRows['before']->isNotEmpty() || $sampleRows['after']->isNotEmpty())
+    <x-section :title="__('Samples')" icon="box2-heart" flush class="mt-3" id="samples">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>{{ __('Item') }}</th><th>{{ __('When') }}</th><th>{{ __('Sample') }}</th><th>{{ __('Status') }}</th></tr></thead>
+                <tbody>
+                @foreach($sampleRows as $stage => $rows)
+                    @foreach($rows as $row)
+                        @php $sample = $row['approved'] ?? $row['latest']; @endphp
+                        <tr>
+                            <td>{{ $row['item'] }}</td>
+                            <td>{{ __(\App\Models\Sample::STAGES[$stage]) }}</td>
+                            <td>@if($sample)<a href="{{ route('samples.show', $sample) }}" class="app-num">{{ $sample->number }}</a>@else—@endif</td>
+                            <td>
+                                @if($sample)
+                                    <x-status :tone="\App\Models\Sample::statusTone($sample->status())">{{ \App\Models\Sample::statusLabel($sample->status()) }}</x-status>
+                                @else
+                                    <x-status tone="due">{{ __('Not asked for yet') }}</x-status>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if($maySample)
+            <div class="app-section__body border-top d-flex flex-wrap gap-2">
+                @error('stage')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+                @foreach(['before' => __('Ask the factory for the samples before production'), 'after' => __('Ask the factory for the samples after production')] as $stage => $label)
+                    @if($sampleRows[$stage]->contains(fn ($r) => $r['approved'] === null && ($r['latest'] === null || in_array($r['latest']->status(), ['rejected', 'cancelled'], true))))
+                        <form method="POST" action="{{ route('supplier-orders.samples.request', $order) }}">
+                            @csrf <input type="hidden" name="stage" value="{{ $stage }}">
+                            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send" aria-hidden="true"></i>{{ $label }}</button>
+                        </form>
+                    @endif
+                @endforeach
+            </div>
+        @endif
+    </x-section>
+@endif
 
 {{-- Every step event, newest first: the log is append-only, so this is the full story. --}}
 <x-section :title="__('Step history')" icon="clock-history" flush class="mt-3">

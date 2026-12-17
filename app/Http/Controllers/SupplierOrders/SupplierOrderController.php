@@ -13,7 +13,9 @@ use App\Models\Setting;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Samples\SampleService;
 use App\Services\SupplierOrders\FollowUpBoard;
+use App\Services\SupplierOrders\OrderGates;
 use App\Services\SupplierOrders\OrderStepService;
 use App\Services\SupplierOrders\SupplierOrderService;
 use App\Support\Access\Visibility;
@@ -184,6 +186,7 @@ class SupplierOrderController extends Controller
 
         $steps = $this->steps->activeSteps();
         $canEdit = $user->can('supplier_orders.edit');
+        $gates = app(OrderGates::class);
 
         return view('supplier-orders.show', [
             'order' => $order,
@@ -209,7 +212,24 @@ class SupplierOrderController extends Controller
                     ->orderByDesc('id')->limit(200)->get(['id', 'pi_number', 'revision', 'client_id', 'status'])
                 : collect(),
             'firstPromised' => $order->firstPromisedDate(),
+            // S7 2.4–2.5: what sending the contract and the gated steps check, and the samples owed.
+            'sendGate' => $gates->send($order),
+            'stepGates' => $steps->filter(fn ($s) => $s->code === 'contract_stamped' || isset(OrderGates::SAMPLE_STEPS[$s->code]))
+                ->mapWithKeys(fn ($s) => [$s->code => $gates->step($order, $s)]),
+            'sampleRows' => ['before' => $gates->samplesNeeded($order, 'before'), 'after' => $gates->samplesNeeded($order, 'after')],
+            'maySample' => $user->can('samples.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
         ]);
+    }
+
+    /** S7 2.5: the factory is asked for the samples this order owes at a stage, and told by a notice. */
+    public function requestSamples(Request $request, SupplierOrder $supplierOrder)
+    {
+        abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
+        $data = $request->validate(['stage' => ['required', Rule::in(array_keys(OrderGates::STAGE_FLAGS))]]);
+        $samples = app(SampleService::class)->requestForOrder($supplierOrder, $data['stage'], $request->user());
+
+        return redirect()->to(route('supplier-orders.show', $supplierOrder).'#samples')
+            ->with('success', trans_choice('{1} One sample asked for. The factory\'s notice is waiting on Notices to send.|[2,*] :count samples asked for. The factory\'s notice is waiting on Notices to send.', $samples->count(), ['count' => $samples->count()]));
     }
 
     public function update(Request $request, SupplierOrder $supplierOrder)

@@ -47,6 +47,7 @@ class DocumentController extends Controller
             'client' => $request->integer('client') ?: null,
             'party' => $party, 'contacts' => $this->documents->contacts($party),
             'notReady' => $this->documents->notReady($type, $model),
+            'gate' => $this->documents->gate($type, $model),
             'maySend' => $this->documents->maySend($type, $request->user()),
             'pdfReady' => $this->pdf->available(),
             'pdfProblem' => SetupNotice::for($request->user(), __('PDF files can\'t be made yet: print the page from the browser instead, or ask your administrator.'),
@@ -67,6 +68,8 @@ class DocumentController extends Controller
         if ($why = $this->documents->notReady($type, $model)) {
             return back()->with('error', $why);
         }
+        // S7 2.4: what the document's gate finds missing stops it; its warnings must have been read.
+        $this->documents->gate($type, $model)?->assert($request->boolean('warnings_seen'));
         $data = $request->validate([
             'channel' => 'required|in:email,whatsapp',
             'to' => 'nullable|array|max:10', 'to.*' => 'nullable|string|max:160',

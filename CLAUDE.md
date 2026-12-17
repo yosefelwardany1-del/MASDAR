@@ -358,4 +358,11 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   supplier marked `is_certificate_agent` / `is_designer` (a notice) or to staff (a notification);
   one open per kind, item and factory; done or cancelled, then frozen. `CertificateService::record`
   closes the certificate requests it answers.
+- **Order contract gates** (`SupplierOrders\OrderGates`, read-only): sending the contract
+  (`DocumentRegistry::gate`) and the `contract_stamped` step need a valid PC for the factory per
+  item that needs one (a warning instead when `oc_pc_blocks` is off); `initial_sample` /
+  `final_sample` need each item's sample before / after production approved (`samples.stage`,
+  `samples.supplier_order_id`). `SampleService::requestForOrder` asks the factory (a notice);
+  `SampleService::record` completes the step on the last approval, reopens it when an approval is
+  reopened, and tells the factory why a sample was rejected (the reason is required).
 

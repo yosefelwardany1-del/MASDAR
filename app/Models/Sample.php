@@ -21,6 +21,9 @@ class Sample extends Model
 
     public const STATUSES = ['requested', 'at_factory', 'received', 'sent', 'approved', 'rejected', 'cancelled'];
 
+    /** S7 2.5: a sample an order contract asks of the factory, before or after production. */
+    public const STAGES = ['before' => 'Before production', 'after' => 'After production'];
+
     /** B26: approved, rejected and cancelled close the sample until it is reopened (requested again). */
     public const FINAL = ['approved', 'rejected', 'cancelled'];
 

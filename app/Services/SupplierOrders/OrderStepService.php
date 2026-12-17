@@ -106,14 +106,17 @@ class OrderStepService
     /**
      * A person marks a step done on $happenedOn. A step that requires an attachment needs at
      * least one file; the files are stored on the supplier order in the same transaction. A
-     * payment-kind step may name one of this order's payments.
+     * payment-kind step may name one of this order's payments. The step's gate (OrderGates::step)
+     * is asserted first; $warningsSeen lets its warnings pass.
      *
      * @param  UploadedFile|array<int, UploadedFile>|null  $files
      */
-    public function markDone(SupplierOrder $order, OrderStepDefinition $step, User $by, string $happenedOn, ?string $note = null, ?int $paymentId = null, UploadedFile|array|null $files = null): SupplierOrderStepEvent
+    public function markDone(SupplierOrder $order, OrderStepDefinition $step, User $by, string $happenedOn, ?string $note = null, ?int $paymentId = null, UploadedFile|array|null $files = null, bool $warningsSeen = false): SupplierOrderStepEvent
     {
         $files = array_values(array_filter(Arr::wrap($files), fn ($file) => $file instanceof UploadedFile));
         $this->assertChangeable($order, $step);
+        // S7 2.4–2.5: the stamp waits for the PCs, the sample steps for their samples approved.
+        app(OrderGates::class)->step($order, $step)->assert($warningsSeen);
         $happenedOn = $this->pastOrToday($happenedOn);
 
         if ($step->requires_attachment && $files === []) {

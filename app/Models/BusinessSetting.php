@@ -73,6 +73,8 @@ class BusinessSetting extends Model
         'financial_year_start_month' => 1,
         // S7 (spec §5.10): warn this many days before a product certificate (PC) expires.
         'pc_warning_days' => 30,
+        // S7 2.4: an order contract is not sent or stamped without a valid PC (off: a warning).
+        'oc_pc_blocks' => true,
     ];
 
     /** B29: the payment kinds that name the account the money is for, and the setting of each. */
@@ -102,6 +104,7 @@ class BusinessSetting extends Model
             'default_margin_percent' => 'decimal:2',
             'hr_document_warning_days' => 'integer',
             'pc_warning_days' => 'integer',
+            'oc_pc_blocks' => 'boolean',
             'crm_quiet_days' => 'integer',
             'quotation_valid_days' => 'integer',
             'payroll_days_per_month' => 'decimal:2',

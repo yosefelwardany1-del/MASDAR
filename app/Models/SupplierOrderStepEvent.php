@@ -55,6 +55,13 @@ class SupplierOrderStepEvent extends Model
         if ($note === 'All cartons received') {
             return __('All cartons received');
         }
+        // S7 2.5: the sample steps, completed and reopened by the order's samples.
+        if ($note === 'All samples approved') {
+            return __('All samples approved');
+        }
+        if ($note === 'A sample was reopened') {
+            return __('A sample was reopened');
+        }
         if (! preg_match('/^(Booked on|Unbooked from|Loaded in|Unloaded from|Payment|Debit note) (\S+)$/', $note, $m)) {
             return $note;
         }

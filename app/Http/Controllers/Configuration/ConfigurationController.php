@@ -68,6 +68,8 @@ class ConfigurationController extends Controller
             'default_deposit_percent' => 'required|numeric|min:0|max:100',
             'pi_terms_template' => 'required|string|max:255',
             'step_warning_days' => 'required|integer|min:0|max:90',
+            // S7: warn this many days before a SABER certificate (PC) expires.
+            'pc_warning_days' => 'sometimes|required|integer|min:0|max:365',
             'eta_warning_days' => 'required|integer|min:0|max:90',
             // HR and payroll (spec §5.7); rates and bases stay empty until MASDAR gives them (Q-H3).
             'payroll_currency' => ['sometimes', 'required', Rule::in($currencies)],
@@ -114,7 +116,7 @@ class ConfigurationController extends Controller
             $data['hr_work_days'] = implode(',', $days);
         }
 
-        foreach (['pi_issue_requires_approval', 'payments_out_require_approval', 'sales_see_supplier_prices', 'sales_own_clients_only', 'block_loading_unpaid', 'whatsapp_container_updates', 'client_portal_enabled', 'orders_from_issued_pi', 'payments_approved_by_another', 'part_cartons_allowed'] as $flag) {
+        foreach (['pi_issue_requires_approval', 'payments_out_require_approval', 'sales_see_supplier_prices', 'sales_own_clients_only', 'block_loading_unpaid', 'whatsapp_container_updates', 'client_portal_enabled', 'orders_from_issued_pi', 'payments_approved_by_another', 'part_cartons_allowed', 'oc_pc_blocks'] as $flag) {
             $data[$flag] = $request->boolean($flag);
         }
         // Which container statuses send clients a WhatsApp update (spec Q-C4).

@@ -74,6 +74,7 @@
                     'block_loading_unpaid' => __('Goods are not loaded until the client has paid in full (a manager can override)'),
                     'orders_from_issued_pi' => __('Order contracts may be made from an issued PI, before the client\'s deposit (otherwise from a confirmed PI only)'),
                     'part_cartons_allowed' => __('PI and quotation lines may have part cartons (otherwise whole cartons only)'),
+                    'oc_pc_blocks' => __('An order contract is not sent or stamped while an item on it has no valid SABER certificate (PC) for the factory (otherwise a warning)'),
                 ] as $flag => $label)
                     <div class="app-switch">
                         <div class="form-check form-switch">
@@ -113,6 +114,10 @@
                     <div class="col-md-6 col-lg-4">
                         <label class="form-label" for="eta_warning_days">{{ __('Warn this many days before a container arrives') }}</label>
                         <input id="eta_warning_days" name="eta_warning_days" type="number" min="0" max="90" class="form-control app-num @error('eta_warning_days') is-invalid @enderror" value="{{ old('eta_warning_days', $setting->eta_warning_days) }}">@error('eta_warning_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="pc_warning_days">{{ __('Warn this many days before a SABER certificate (PC) expires') }}</label>
+                        <input id="pc_warning_days" name="pc_warning_days" type="number" min="0" max="365" class="form-control app-num @error('pc_warning_days') is-invalid @enderror" value="{{ old('pc_warning_days', $setting->pc_warning_days) }}">@error('pc_warning_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>
             </x-section>

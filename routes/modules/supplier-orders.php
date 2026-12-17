@@ -18,6 +18,8 @@ Route::post('supplier-orders', [SupplierOrderController::class, 'store'])->middl
 Route::prefix('supplier-orders/{supplierOrder}')->whereNumber('supplierOrder')->name('supplier-orders.')->group(function () {
     Route::get('contract', [SupplierOrderController::class, 'contract'])->middleware('can:supplier_orders.view')->name('contract');
     Route::get('/', [SupplierOrderController::class, 'show'])->middleware('can:supplier_orders.view')->name('show');
+    // S7 2.5: ask the factory for the order's samples before or after production (samples.edit).
+    Route::post('samples', [SupplierOrderController::class, 'requestSamples'])->middleware('can:samples.edit')->name('samples.request');
 
     Route::middleware('can:supplier_orders.edit')->group(function () {
         Route::put('/', [SupplierOrderController::class, 'update'])->name('update');
