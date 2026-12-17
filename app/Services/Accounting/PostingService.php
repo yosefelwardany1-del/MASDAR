@@ -9,6 +9,7 @@ use App\Models\FixedAsset;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\PayrollRun;
@@ -59,6 +60,8 @@ class PostingService
     public const SOURCE_DEPRECIATION = 'depreciation';
 
     public const SOURCE_SERVICE_INVOICE = 'service_invoice';
+
+    public const SOURCE_OPERATION_EXPENSE = 'operation_expense';
 
     /**
      * The sides of each posting rule that the rule sets. For payments the other side is the
@@ -555,6 +558,38 @@ class PostingService
             'source_type' => self::SOURCE_SERVICE_INVOICE, 'source_id' => $invoice->id,
             'description' => $this->stored('Service invoice :number to :client', ['number' => $invoice->number, 'client' => $invoice->client?->name]),
         ], $lines, $by);
+    }
+
+    /**
+     * Post an expense the supplier paid at a receipt or a loading (spec §5.10, S7 2.6, event
+     * operation_expense) at the rate of its date, apart from the supply value: Dr the rule's debit
+     * (5203 Receipt and loading costs) / Cr the rule's credit (2201, party = the supplier).
+     * An office-paid expense is its payment, which posts as a payment.
+     */
+    public function postOperationExpense(OperationExpense $expense, User $by): JournalEntry
+    {
+        $this->authorize($by, 'accounting.edit');
+        $expense = OperationExpense::query()->with(['supplier', 'supplierOrder'])->findOrFail($expense->id);
+        $what = $expense->supplierOrder?->number ?? (string) $expense->id;
+        if ($expense->paid_by !== 'supplier' || $expense->isVoid()) {
+            throw new AccountingException(__('Only an expense the supplier paid, not voided, is posted here; :what is not.', ['what' => $what]));
+        }
+        if ($posted = $this->ledger->postingOf(self::SOURCE_OPERATION_EXPENSE, $expense->id, 'operation_expense')) {
+            throw new AccountingException(__('The expense of :what is already posted (:entry).', ['what' => $what, 'entry' => $posted->number]));
+        }
+        $date = $expense->incurred_on->toDateString();
+        $rate = $this->ledger->rateOn($expense->currency, $date);
+        $amount = (string) $expense->amount;
+        $book = $this->book($amount, $rate);
+
+        return $this->postNew([
+            'entry_date' => $date, 'event' => 'operation_expense',
+            'source_type' => self::SOURCE_OPERATION_EXPENSE, 'source_id' => $expense->id,
+            'description' => $this->stored('Expense at receipt of order contract :number paid by :supplier', ['number' => $what, 'supplier' => $expense->supplier?->name]),
+        ], [
+            $this->line($this->ruleAccount('operation_expense', 'debit'), 'debit', $book, $expense->currency, $amount, $rate, null, $what),
+            $this->line($this->ruleAccount('operation_expense', 'credit'), 'credit', $book, $expense->currency, $amount, $rate, $expense->supplier_id, $what),
+        ], $by);
     }
 
     /**

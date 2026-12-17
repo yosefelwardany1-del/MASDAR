@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\BusinessSetting;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\ProformaInvoice;
@@ -222,7 +223,9 @@ class SupplierOrderController extends Controller
             'marksLines' => app(ReceiptGates::class)->linesNeedingMarks($order),
             'missingMarks' => app(ReceiptGates::class)->missingMarks($order),
             'mayAskMarks' => $user->can('supplier_orders.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
-        ]);
+            'orderExpenses' => OperationExpense::query()->where('supplier_order_id', $order->id)
+                ->with(['payment:id,number', 'creator:id,name'])->orderByDesc('id')->get(),
+        ] + OperationExpenseController::formData($user));
     }
 
     /** S7 2.6: ask the factory for the packing photos and shipping marks the items need (a notice). */

@@ -144,6 +144,14 @@ class MasdarReferenceSeeder extends Seeder
             ['other', 'Other', 'أخرى', '其他', ['account' => '6599']],
         ],
         // What MASDAR charges besides goods (spec §5.8); meta account: the income account a line is credited to.
+        // S7 2.6, 3.3: money spent at a receipt or a loading, with who paid it.
+        'operation_expense' => [
+            ['delivery', 'Delivery to the warehouse', 'التوصيل إلى المستودع', '送货到仓库'],
+            ['packing', 'Packing', 'التغليف', '包装'],
+            ['labels', 'Labels and stickers', 'الملصقات', '标签及贴纸'],
+            ['labour', 'Labour', 'أجور العمال', '人工费'],
+            ['other', 'Other', 'أخرى', '其他'],
+        ],
         'service_income' => [
             ['commission', 'Sourcing commission', 'عمولة التوريد', '采购佣金', ['account' => '4201']],
             ['inspection', 'Inspection and quality control', 'الفحص ومراقبة الجودة', '验货及质检', ['account' => '4301']],
@@ -247,6 +255,7 @@ class MasdarReferenceSeeder extends Seeder
         ['52', 'Freight and port charges', 'الشحن ورسوم الموانئ', '运费及港杂费', 'expense', '5', null],
         ['5201', 'Freight and port charges', 'الشحن ورسوم الموانئ', '运费及港杂费', 'expense', '52', null],
         ['5202', 'Trucking to port', 'النقل إلى الميناء', '拖车费', 'expense', '52', null],
+        ['5203', 'Receipt and loading costs', 'مصاريف الاستلام والتحميل', '收货及装柜费用', 'expense', '52', null],
         ['53', 'Inspection, labels and packaging', 'الفحص والملصقات والتغليف', '验货、标签及包装', 'expense', '5', null],
         ['5301', 'Inspection', 'الفحص', '验货费', 'expense', '53', null],
         ['5302', 'Labels and packaging', 'الملصقات والتغليف', '标签及包装', 'expense', '53', null],
@@ -307,6 +316,8 @@ class MasdarReferenceSeeder extends Seeder
         'claim_payment' => ['2405', null, 'An approved expense claim paid back to the claimant.'],
         'depreciation' => ['6601', '1802', 'A month\'s depreciation of the fixed assets.'],
         'opening_balance' => [null, '3901', 'Opening balances: the other side of each balance brought in.'],
+        // S7 2.6: delivery, packing, labels at a receipt or a loading, paid by the supplier: owed to them.
+        'operation_expense' => ['5203', '2201', 'Delivery, packing, labels or labour at a receipt or a loading paid by the supplier: MASDAR owes it to them.'],
         'service_invoice' => ['1401', null, 'A service invoice to a client (commission, inspection, freight recharged): each line credits its kind\'s income account.'],
     ];
 

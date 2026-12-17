@@ -597,6 +597,9 @@
     </x-section>
 @endif
 
+{{-- S7 2.6: delivery, packing, labels at receipt, with who paid. --}}
+@include('supplier-orders._expenses', ['expenses' => $orderExpenses, 'fixedOrder' => $order])
+
 {{-- Every step event, newest first: the log is append-only, so this is the full story. --}}
 <x-section :title="__('Step history')" icon="clock-history" flush class="mt-3">
     <div class="table-responsive">

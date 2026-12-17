@@ -5,7 +5,7 @@
 @section('content')
 @php
     $fmt = fn ($v) => \App\Services\Accounting\Decimal::format($v);
-    $waiting = $payments->count() + $invoices->count() + $bills->count() + $payrolls->count() + $notes->count() + $claims->count() + $serviceInvoices->count();
+    $waiting = $payments->count() + $invoices->count() + $bills->count() + $payrolls->count() + $notes->count() + $claims->count() + $serviceInvoices->count() + $expenses->count();
     $seesPayroll = auth()->user()->can('payroll.view');
 @endphp
 <x-page-header :title="__('To post')" :eyebrow="__('Accounting')"
@@ -203,6 +203,34 @@
                 </tr>
             @empty
                 <tr><td colspan="5" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No issued service invoice is waiting to be posted.') }}</div></td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+</x-section>
+
+{{-- S7 2.6: delivery, packing, labels at a receipt paid by the supplier, owed to them. --}}
+<x-section :title="__('Expenses paid by suppliers to post')" icon="truck-flatbed" flush class="mb-4 app-section--wrap">
+    @if($expenses->isNotEmpty())
+        <x-slot:actions>
+            <form method="POST" action="{{ route('accounting.to-post.expenses') }}">@csrf <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all" aria-hidden="true"></i>{{ __('Post all') }}</button></form>
+        </x-slot:actions>
+    @endif
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th scope="col">{{ __('Order contract') }}</th><th scope="col">{{ __('Supplier') }}</th><th scope="col">{{ __('For') }}</th><th scope="col">{{ __('Date') }}</th><th scope="col" class="text-end">{{ __('Amount') }}</th><th scope="col"><span class="visually-hidden">{{ __('Post') }}</span></th></tr></thead>
+            <tbody>
+            @forelse($expenses as $expense)
+                <tr>
+                    <td class="text-nowrap">@can('supplier_orders.view')<a href="{{ route('supplier-orders.show', $expense->supplier_order_id) }}#expenses" class="app-ltr fw-semibold">{{ $expense->supplierOrder?->number }}</a>@else<span class="app-ltr">{{ $expense->supplierOrder?->number }}</span>@endcan</td>
+                    <td><bdi>{{ $expense->supplier?->name }}</bdi></td>
+                    <td>{{ $expense->kindLabel() }}@if($expense->description)<div class="small text-muted">{{ $expense->description }}</div>@endif</td>
+                    <td><span class="app-num">{{ $expense->incurred_on?->toDateString() }}</span></td>
+                    <td class="app-figcell"><span class="app-num app-fig">{{ $fmt($expense->amount) }}</span><span class="app-unit">{{ $expense->currency }}</span></td>
+                    <td class="text-end"><form method="POST" action="{{ route('accounting.to-post.expense', $expense) }}">@csrf <button class="btn btn-sm btn-light">{{ __('Post') }}</button></form></td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No expense paid by a supplier is waiting to be posted.') }}</div></td></tr>
             @endforelse
             </tbody>
         </table>

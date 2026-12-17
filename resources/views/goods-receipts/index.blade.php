@@ -261,6 +261,8 @@
         </table>
     </div>
 </x-section>
+
+@include('supplier-orders._expenses', ['expenses' => $expenses, 'orderOptions' => $orders])
 @endsection
 
 @push('scripts')

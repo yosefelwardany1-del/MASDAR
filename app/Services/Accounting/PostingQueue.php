@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Models\ExpenseClaim;
+use App\Models\OperationExpense;
 use App\Models\Payment;
 use App\Models\PayrollRun;
 use App\Models\ProformaInvoice;
@@ -115,6 +116,16 @@ class PostingQueue
                 ->where('e.source_type', PostingService::SOURCE_EXPENSE_CLAIM)->whereColumn('e.source_id', 'expense_claims.id'))
             ->with(['user', 'latestDecision'])->withSum('lines', 'amount')
             ->orderBy('id')->get();
+    }
+
+    /** Expenses a supplier paid at a receipt or a loading, not voided, with no entry yet (S7 2.6). */
+    public function operationExpenses(): Collection
+    {
+        return OperationExpense::query()->where('paid_by', 'supplier')->whereNull('voided_at')
+            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('journal_entries as e')
+                ->where('e.source_type', PostingService::SOURCE_OPERATION_EXPENSE)->whereColumn('e.source_id', 'operation_expenses.id'))
+            ->with(['supplier', 'supplierOrder'])
+            ->orderBy('incurred_on')->orderBy('id')->get();
     }
 
     /** Issued service invoices with no entry yet (spec §5.8). */

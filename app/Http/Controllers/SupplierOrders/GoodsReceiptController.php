@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SupplierOrders;
 
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceipt;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
@@ -61,7 +62,16 @@ class GoodsReceiptController extends Controller
             ->limit(50)
             ->get();
 
-        return view('goods-receipts.index', [
+        // S7 2.6: the expenses at receipt on the orders shown.
+        $expenses = OperationExpense::query()->where('stage', 'receipt')
+            ->whereHas('supplierOrder', fn ($q) => $q->when($supplier > 0, fn ($o) => $o->where('supplier_id', $supplier))
+                ->when($orderId > 0, fn ($o) => $o->whereKey($orderId))
+                ->when($ownOnly, fn ($o) => $o->whereHas('lines', $ownLines)))
+            ->with(['supplierOrder:id,number', 'payment:id,number', 'creator:id,name'])
+            ->orderByDesc('id')->limit(30)->get();
+
+        return view('goods-receipts.index', OperationExpenseController::formData($user) + [
+            'expenses' => $expenses,
             'awaiting' => $awaiting,
             'recent' => $recent,
             'seeSuppliers' => $seeSuppliers,

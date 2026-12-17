@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\SupplierOrders\GoodsReceiptController;
+use App\Http\Controllers\SupplierOrders\OperationExpenseController;
 use App\Http\Controllers\SupplierOrders\OrderStepController;
 use App\Http\Controllers\SupplierOrders\SupplierEvaluationController;
 use App\Http\Controllers\SupplierOrders\SupplierOrderController;
@@ -46,3 +47,6 @@ Route::get('goods-receipts', [GoodsReceiptController::class, 'index'])->middlewa
 Route::get('goods-receipts/in-the-warehouse', [GoodsReceiptController::class, 'stock'])->middleware('can:goods_receipts.view')->name('goods-receipts.stock');
 Route::post('goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('can:goods_receipts.edit')->name('goods-receipts.store');
 Route::post('goods-receipts/{receipt}/correct', [GoodsReceiptController::class, 'correct'])->whereNumber('receipt')->middleware('can:goods_receipts.edit')->name('goods-receipts.correct');
+// S7 2.6: expenses at receipt, with who paid (the writer checks goods_receipts.edit or supplier_orders.edit).
+Route::post('operation-expenses', [OperationExpenseController::class, 'store'])->name('operation-expenses.store');
+Route::post('operation-expenses/{expense}/void', [OperationExpenseController::class, 'void'])->whereNumber('expense')->name('operation-expenses.void');

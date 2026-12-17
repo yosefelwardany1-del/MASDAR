@@ -34,6 +34,7 @@ class Lookup extends Model
         'leave_type' => 'Leave types',
         'pi_type' => 'PI types',
         'warehouse' => 'Warehouses',
+        'operation_expense' => 'Receipt and loading expenses',
     ];
 
     protected $guarded = ['id'];

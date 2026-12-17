@@ -370,4 +370,9 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   (`SupplierOrderService::askForMarks` asks the factory). The order's `payment_days` is set at the
   first receipt at the latest (`setPaymentDays`) and stays once goods are in. `GoodsReceiptService`
   tells the client (one notice per client and day, `WarehouseStock::totalsForClient`).
+- **Expenses at receipt** (`Operations\OperationExpenseService`, operation_expenses; stages receipt and
+  loading, kinds from the `operation_expense` list): paid by the supplier (owed to them, posted from the
+  accounting queue by `PostingService::postOperationExpense`, rule `operation_expense`, account 5203) or by
+  the office (a payment of kind `expense` through `PaymentService::record`, with its proof; needs
+  `payments.edit`). Never changed; voided with a reason once its payment or entry is reversed (trigger).
 

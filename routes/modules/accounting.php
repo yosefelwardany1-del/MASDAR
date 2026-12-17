@@ -54,6 +54,9 @@ Route::prefix('accounting')->name('accounting.')->group(function () {
         Route::post('claims/{claim}', [PostingQueueController::class, 'postClaim'])->whereNumber('claim')->name('claim');
         Route::post('notes/{note}', [PostingQueueController::class, 'postNote'])->whereNumber('note')->name('note');
         Route::post('shipping-bill', [PostingQueueController::class, 'postShippingBill'])->name('shipping-bill');
+        // S7 2.6: expenses a supplier paid at a receipt, owed to them.
+        Route::post('expenses', [PostingQueueController::class, 'postAllExpenses'])->name('expenses');
+        Route::post('expenses/{expense}', [PostingQueueController::class, 'postExpense'])->whereNumber('expense')->name('expense');
     });
 });
 

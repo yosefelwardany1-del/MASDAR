@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Container;
 use App\Models\ExpenseClaim;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\PayrollRun;
@@ -39,6 +40,7 @@ class PostingQueueController extends Controller
             'notes' => $queue->tradeNotes(),
             'claims' => $queue->expenseClaims(),
             'serviceInvoices' => $queue->serviceInvoices(),
+            'expenses' => $queue->operationExpenses(),
             'shippingCompanies' => Party::query()->shippingCompanies()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']),
             'containers' => Container::query()->orderByDesc('id')->limit(500)->get(['id', 'container_no', 'shipment_id']),
             'currencies' => array_keys(Lookup::options('currency')) ?: [$ledger->bookCurrency()],
@@ -108,6 +110,16 @@ class PostingQueueController extends Controller
     public function postAllClaims(Request $request, PostingQueue $queue, PostingService $posting)
     {
         return $this->all($queue->expenseClaims(), fn (ExpenseClaim $c) => $posting->postExpenseClaim($c, $request->user()), fn (ExpenseClaim $c) => $c->number);
+    }
+
+    public function postExpense(Request $request, OperationExpense $expense, PostingService $posting)
+    {
+        return $this->one(fn () => $posting->postOperationExpense($expense, $request->user()));
+    }
+
+    public function postAllExpenses(Request $request, PostingQueue $queue, PostingService $posting)
+    {
+        return $this->all($queue->operationExpenses(), fn (OperationExpense $e) => $posting->postOperationExpense($e, $request->user()), fn (OperationExpense $e) => $e->supplierOrder?->number ?? (string) $e->id);
     }
 
     public function postServiceInvoice(Request $request, ServiceInvoice $invoice, PostingService $posting)
