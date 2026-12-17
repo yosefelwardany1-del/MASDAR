@@ -19,8 +19,10 @@ use App\Services\SupplierOrders\FollowUpBoard;
 use App\Services\SupplierOrders\OrderGates;
 use App\Services\SupplierOrders\OrderStepService;
 use App\Services\SupplierOrders\ReceiptGates;
+use App\Services\SupplierOrders\StepState;
 use App\Services\SupplierOrders\SupplierOrderService;
 use App\Support\Access\Visibility;
+use App\Support\IO\ExcelDownload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -43,6 +45,10 @@ class SupplierOrderController extends Controller
         $filters['status'] = in_array($filters['status'] ?? null, FollowUpBoard::STATUSES, true) ? $filters['status'] : 'open';
         if (! $seeSuppliers) {
             unset($filters['supplier']);
+        }
+
+        if ($request->query('export') === 'xlsx') {
+            return $this->exportBoard($filters, $user, $seeSuppliers);
         }
 
         $clientIds = DB::table('supplier_order_lines as sol')
@@ -75,6 +81,30 @@ class SupplierOrderController extends Controller
     }
 
     /** Make supplier orders from a PI: its unassigned lines, grouped by planned supplier. */
+    /**
+     * S7 section 4: the board under its filters as an Excel file — one row per order contract, one
+     * column per step with its state; the factory only for those who see suppliers.
+     */
+    private function exportBoard(array $filters, User $user, bool $seeSuppliers)
+    {
+        $orders = $this->board->query($filters, $user)->with(['supplier:id,code,name', 'merchandiser:id,name'])
+            ->orderByRaw('is_late DESC')->orderByRaw('supplier_orders.delivery_date ASC NULLS LAST')->orderByDesc('supplier_orders.id')->get();
+        $steps = app(OrderStepService::class)->activeSteps();
+        $states = app(OrderStepService::class)->boardStates($orders, $steps);
+        $clients = $this->board->clientsOf($orders->pluck('id'), $user);
+        $words = [StepState::DONE => __('Done'), StepState::SKIPPED => __('Not applicable'), StepState::LATE => __('Late'), StepState::DUE => __('Due'), StepState::OPEN => ''];
+
+        return ExcelDownload::response('order-contracts', array_merge(
+            [__('Order contract'), __('Clients'), __('PI')], $seeSuppliers ? [__('Factory')] : [], [__('Merchandiser'), __('Status'), __('Delivery date'), __('Late')],
+            $steps->map(fn ($step) => $step->displayName())->all(),
+        ), $orders->map(fn ($order) => array_merge(
+            [$order->number, collect($clients[$order->id] ?? [])->pluck('client_name')->unique()->implode(', '), collect($clients[$order->id] ?? [])->pluck('pi_reference')->unique()->implode(', ')],
+            $seeSuppliers ? [$order->supplier?->name] : [],
+            [$order->merchandiser?->name, __(ucfirst($order->status)), $order->delivery_date?->toDateString(), $order->is_late ? __('Yes') : ''],
+            $steps->map(fn ($step) => $words[($states[$order->id][$step->id] ?? null)?->state] ?? '')->all(),
+        )));
+    }
+
     public function create(Request $request)
     {
         $this->abortUnlessSeesSuppliers($request->user());

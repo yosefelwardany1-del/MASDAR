@@ -29,6 +29,7 @@ use App\Services\Shipping\ShippedGates;
 use App\Services\Shipping\ShippingQueries;
 use App\Services\Workflow\GateResult;
 use App\Support\Access\Visibility;
+use App\Support\IO\ExcelDownload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,10 @@ class ContainerController extends Controller
             'late' => $request->boolean('late'),
         ];
 
+        if ($request->query('export') === 'xlsx') {
+            return $this->exportBoard($user, $filters, $statusNames);
+        }
+
         $containers = $this->queries->board($user, $filters)->paginate(25)->withQueryString();
         $clientIds = $this->queries->visibleClientIds($user);
 
@@ -76,6 +81,30 @@ class ContainerController extends Controller
             'clientOptions' => Visibility::scopeClients(Party::query()->clients(), $user)->orderBy('name')->get(['id', 'name']),
             'warningDays' => BusinessSetting::current()->eta_warning_days,
         ]);
+    }
+
+    /**
+     * S7 section 4: the board under its filters as an Excel file: one row per container with its
+     * shipment, route, dates, status, fill and the clients whose goods it holds (those the user sees).
+     */
+    private function exportBoard(User $user, array $filters, array $statusNames)
+    {
+        $containers = $this->queries->board($user, $filters)->get();
+        $clients = $this->queries->clientsByContainer($containers->pluck('id')->all(), $this->queries->visibleClientIds($user));
+        $types = $this->queries->names('container_type');
+        $ports = $this->queries->names('port');
+
+        return ExcelDownload::response('containers', [
+            __('Container'), __('Shipment'), __('Type'), __('Shipping company'), __('Port of loading'), __('Port of discharge'),
+            __('ETD'), __('ETA'), __('Status'), __('Loaded CBM'), __('Capacity CBM'), __('Fill %'), __('Loaded KG'), __('Clients'),
+        ], $containers->map(fn ($c) => [
+            $c->container_no, $c->shipment_number, $types[$c->container_type] ?? $c->container_type, $c->shipping_company_name,
+            $ports[$c->port_of_loading] ?? $c->port_of_loading, $ports[$c->port_of_discharge] ?? $c->port_of_discharge,
+            $c->etd ? substr((string) $c->etd, 0, 10) : null, $c->eta ? substr((string) $c->eta, 0, 10) : null,
+            $c->status ? ($statusNames[$c->status] ?? $c->status) : __('No status yet'),
+            (float) $c->loaded_cbm, $c->capacity_cbm !== null ? (float) $c->capacity_cbm : null, $c->fill_percent !== null ? (int) $c->fill_percent : null,
+            (float) $c->loaded_kg, collect($clients->get($c->id, []))->pluck('name')->unique()->implode(', '),
+        ]));
     }
 
     public function show(Request $request, Container $container)

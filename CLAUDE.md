@@ -405,6 +405,10 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   `eta_warning_days` or late, not released, no attachment of kind `release_documents`; `Container::attachmentKinds`) and
   `freightBillsMissing` (on board, no live bill, not EXW-only) feed the home page and `masdar:daily-alerts`.
   `ShippedGates::certificates` gives the PC per item and factory for the container's Documents section (`containers/_documents`).
+- **Order board and Excel exports** (S7 section 4, read-only): `Orders\OrderBoard::rows` (current PIs issued/accepted/confirmed:
+  stage from `CrmQueries::stagesOfPis`, cartons, ETA, paid, holds, tone done/action/progress) behind `orders.board`
+  (`proforma_invoices.view`). `Support\IO\ExcelDownload::response` writes a board's filtered rows as .xlsx (`?export=xlsx` on
+  the order board, the order contract board and the container board), only what the screen already shows that user.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

@@ -13,11 +13,12 @@
 
 @section('content')
 <x-page-header :title="__('Proforma invoices (PI)')" :subtitle="__('MASDAR\'s proforma invoices: each PI\'s current revision, with what the client has paid and what is still due.')">
-    @can('proforma_invoices.edit')
-        <x-slot:actions>
+    <x-slot:actions>
+        <a href="{{ route('orders.board') }}" class="btn btn-light"><i class="bi bi-kanban" aria-hidden="true"></i>{{ __('Order board') }}</a>
+        @can('proforma_invoices.edit')
             <a href="{{ route('proforma-invoices.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('New PI') }}</a>
-        </x-slot:actions>
-    @endcan
+        @endcan
+    </x-slot:actions>
 </x-page-header>
 
 <nav class="app-doc-chips" aria-label="{{ __('Status') }}">

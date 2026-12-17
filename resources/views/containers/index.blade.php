@@ -23,6 +23,7 @@
         @if($soonCount)<span class="app-pill app-pill--due"><i class="bi bi-clock" aria-hidden="true"></i>{{ trans_choice('{1} :count arriving soon|[2,*] :count arriving soon', $soonCount, ['count' => $soonCount]) }}</span>@endif
     </x-slot:meta>
     <x-slot:actions>
+        <a href="{{ route('containers.index', ['export' => 'xlsx'] + array_filter($filters)) }}" class="btn btn-light"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>{{ __('Export to Excel') }}</a>
         <a href="{{ route('shipments.index') }}" class="btn btn-light"><i class="bi bi-truck" aria-hidden="true"></i>{{ __('Shipments') }}</a>
         <a href="{{ route('freight-requests.index') }}" class="btn btn-light"><i class="bi bi-currency-exchange" aria-hidden="true"></i>{{ __('Freight requests') }}</a>
         @can('containers.edit')

@@ -74,6 +74,7 @@
                 <a href="{{ route('supplier-orders.create') }}" class="btn btn-primary"><i class="bi bi-cart-plus" aria-hidden="true"></i>{{ __('New order contracts') }}</a>
             @endcan
         @endif
+        <a href="{{ route('supplier-orders.index', ['export' => 'xlsx'] + array_filter($filters)) }}" class="btn btn-light"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>{{ __('Export to Excel') }}</a>
         <a href="{{ route('supplier-orders.evaluation') }}" class="btn btn-light"><i class="bi bi-bar-chart" aria-hidden="true"></i>{{ __('Supplier evaluation') }}</a>
         @can('goods_receipts.view')
             <a href="{{ route('goods-receipts.index') }}" class="btn btn-light"><i class="bi bi-clipboard-check" aria-hidden="true"></i>{{ __('Goods received (GRN)') }}</a>
