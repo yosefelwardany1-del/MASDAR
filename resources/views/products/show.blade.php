@@ -205,7 +205,9 @@
             @endcan
         </x-section>
 
-        <div id="archive">
+        @include('partials.service-requests', ['product' => $product, 'requests' => $requests, 'seeSuppliers' => $canSeeSupplier])
+
+        <div id="archive" class="mt-3">
             @include('partials.attachments', ['attachable' => $product, 'type' => 'products'])
         </div>
     </div>

@@ -17,6 +17,8 @@
     $columns = 11 + ($seeSuppliers ? 1 : 0) + ($lineForms ? 1 : 0);
     $revisable = $pi->is_current && in_array($pi->status, ProformaInvoiceService::REVISABLE, true) && ! $pendingRevision;
     $live = in_array($pi->status, ['draft', 'issued', 'accepted', 'confirmed'], true);
+    // The confirmation panel opens when its checks have something to say or the form was refused.
+    $openConfirm = $confirmGate && ($confirmGate->items() !== [] || $errors->hasAny(['gate', 'override_reason', 'tax_refund']));
 
     // The money panel: what the deposit asks for and whether it has come in.
     $deposit = PiAmounts::number((string) $pi->deposit_percent, 0, 2);
@@ -68,6 +70,7 @@
     <x-slot:meta>
         @include('proforma-invoices._status', ['pi' => $pi])
         @unless($pi->is_current)<span class="app-pill app-pill--skip"><i class="bi bi-clock-history" aria-hidden="true"></i>{{ __('Not the current revision') }}</span>@endunless
+        @if($pi->tax_refund)<x-status tone="info" icon="receipt">{{ __('Tax refund') }}</x-status>@endif
     </x-slot:meta>
     <x-slot:actions>
         <a href="{{ route('proforma-invoices.print', $pi) }}" class="btn btn-light" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i>{{ __('Print') }}</a>
@@ -96,13 +99,11 @@
             @endif
             @if(in_array($pi->status, ['issued', 'accepted'], true))
                 @if($depositMet)
-                    <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" onsubmit="return confirm(@js(__('Confirm that the client\'s deposit has arrived?')));">
-                        @csrf <button class="btn {{ $pi->status === 'accepted' ? 'btn-primary' : 'btn-light' }}"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Deposit received: confirm') }}</button>
-                    </form>
+                    <button type="button" class="btn {{ $pi->status === 'accepted' ? 'btn-primary' : 'btn-light' }}" data-bs-toggle="collapse" data-bs-target="#pi-confirm" aria-expanded="{{ $openConfirm ? 'true' : 'false' }}" aria-controls="pi-confirm"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Deposit received: confirm') }}</button>
                 @else
                     <x-status tone="due" icon="hourglass-split">{{ __('Waiting for the deposit') }}</x-status>
                     @can('proforma_invoices.approve')
-                        <button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#pi-override" aria-expanded="{{ $errors->has('override_reason') ? 'true' : 'false' }}" aria-controls="pi-override"><i class="bi bi-unlock" aria-hidden="true"></i>{{ __('Confirm without the deposit') }}</button>
+                        <button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#pi-confirm" aria-expanded="{{ $openConfirm ? 'true' : 'false' }}" aria-controls="pi-confirm"><i class="bi bi-unlock" aria-hidden="true"></i>{{ __('Confirm without the deposit') }}</button>
                     @endcan
                 @endif
             @endif
@@ -143,18 +144,32 @@
 
 @if($canEdit && in_array($pi->status, ['issued', 'accepted'], true) && ! $depositMet)
     <div class="alert alert-info py-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ __('The deposit of :required has not arrived (:paid received). Record the client\'s payment first.', ['required' => $pi->currency.' '.\App\Services\ProformaInvoices\PiAmounts::number($depositRequired, 2, 2), 'paid' => $pi->currency.' '.\App\Services\ProformaInvoices\PiAmounts::number($paid, 2, 2)]) }}</div>
-    @can('proforma_invoices.approve')
-        <div class="collapse {{ $errors->has('override_reason') ? 'show' : '' }}" id="pi-override">
-            <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" class="app-card app-doc-cancel mb-3">
-                @csrf
+@endif
+{{-- Confirming (B03, S7 2.4): what the confirmation checks, the tax-refund mark, and, without the
+     deposit, a manager's reason. Open while the checks have something to say or the form was refused. --}}
+@if($confirmGate && ($depositMet || auth()->user()->can('proforma_invoices.approve')))
+    <div class="collapse {{ $openConfirm ? 'show' : '' }}" id="pi-confirm">
+        <form method="POST" action="{{ route('proforma-invoices.confirm', $pi) }}" class="app-card app-doc-cancel mb-3">
+            @csrf
+            <x-gate :result="$confirmGate" go-on="pi-confirm" class="mb-3" />
+            @unless($depositMet)
                 <label class="form-label" for="override_reason">{{ __('Why is this PI confirmed before its deposit?') }} <span class="text-danger">*</span></label>
                 <textarea id="override_reason" name="override_reason" rows="2" class="form-control @error('override_reason') is-invalid @enderror" required>{{ old('override_reason') }}</textarea>
                 @error('override_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                <div class="form-text">{{ __('The reason is kept on the PI and in the audit log.') }}</div>
-                <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ __('Confirm without the deposit') }}</button></div>
-            </form>
-        </div>
-    @endcan
+                <div class="form-text mb-2">{{ __('The reason is kept on the PI and in the audit log.') }}</div>
+            @endunless
+            <input type="hidden" name="tax_refund_sent" value="1">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="tax_refund" value="1" id="pi-tax-refund" @checked(old('tax_refund_sent') ? old('tax_refund') : $pi->tax_refund)>
+                <label class="form-check-label" for="pi-tax-refund">{{ __('This order has an export tax refund') }}</label>
+                <div class="form-text">{{ __('Its goods are loaded only once the factory\'s tax invoice is recorded on the order contract.') }}</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ $depositMet ? __('Confirm the PI') : __('Confirm without the deposit') }}</button>
+                <button type="button" class="btn btn-light" data-bs-toggle="collapse" data-bs-target="#pi-confirm">{{ __('Close') }}</button>
+            </div>
+        </form>
+    </div>
 @endif
 @if($pi->deposit_override_reason)
     <div class="alert alert-warning py-2"><i class="bi bi-unlock me-1" aria-hidden="true"></i>{{ __('Confirmed without the full deposit by :name: :reason', ['name' => $pi->depositOverrider?->name ?? '—', 'reason' => $pi->deposit_override_reason]) }}</div>
@@ -343,6 +358,7 @@
                         @if($line->product?->code)
                             @if($productLinks)<a href="{{ route('products.show', $line->product_id) }}" class="app-doc-code app-num">{{ $line->product->code }}</a>@else<span class="app-doc-code app-num">{{ $line->product->code }}</span>@endif
                         @endif
+                        @include('proforma-invoices._line-needs', ['line' => $line])
                     </td>
                     <td class="app-num text-end" data-label="{{ __('CTN') }}">{{ PiAmounts::number($line->cartons) }}</td>
                     <td class="app-num text-end" data-label="{{ __('Qty per carton') }}">{{ PiAmounts::number($line->qty_per_carton) }}</td>
@@ -376,6 +392,16 @@
                                 @csrf @method('PUT')
                                 <div class="app-doc-lineform__title"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit') }} · {{ __('No.') }} <span class="app-num">{{ $line->line_no }}</span></div>
                                 @include('proforma-invoices._line-fields', ['line' => $line, 'formKey' => 'line-'.$line->id])
+                                <fieldset class="mt-3">
+                                    <legend class="form-label">{{ __('What the item needs') }}</legend>
+                                    @foreach(\App\Models\Product::REQUIREMENTS as $field => $label)
+                                        <input type="hidden" name="{{ $field }}" value="0">
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" name="{{ $field }}" value="1" id="l{{ $line->id }}-{{ $field }}" @checked(old('form') === 'line-'.$line->id ? old($field) : $line->{$field})>
+                                            <label class="form-check-label" for="l{{ $line->id }}-{{ $field }}">{{ __($label) }}</label>
+                                        </div>
+                                    @endforeach
+                                </fieldset>
                                 <div class="mt-3 d-flex gap-2">
                                     <button class="btn btn-sm btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>{{ __('Save line') }}</button>
                                     <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#line-edit-{{ $line->id }}">{{ __('Close') }}</button>
@@ -425,6 +451,8 @@
         </form>
     </section>
 @endif
+
+@include('partials.service-requests', ['lines' => $pi->lines, 'requests' => $requests, 'seeSuppliers' => $seeSuppliers])
 
 {{-- S5 1.10 and the meeting's order follow-up table: the order's whole path, from this PI to its containers. --}}
 @if($orderStatus)

@@ -36,11 +36,14 @@ use Illuminate\Validation\ValidationException;
 class ProformaInvoiceService
 {
     /** Header fields a draft may change. */
-    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes', 'pi_type', 'pi_type_place'];
+    private const HEADER = ['client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'notes', 'pi_type', 'pi_type_place', 'tax_refund'];
 
     /** Line fields the screen writes (never the generated totals). */
     private const LINE = ['description', 'unit', 'cartons', 'qty_per_carton', 'unit_price', 'cbm_per_carton', 'kg_per_carton',
-        'supplier_id', 'supplier_price', 'supplier_currency'];
+        'supplier_id', 'supplier_price', 'supplier_currency', ...self::REQUIREMENTS];
+
+    /** What a line's item needs (S7 2.3): copied from the item, changed in the draft. */
+    public const REQUIREMENTS = ['needs_pc', 'sample_before', 'sample_after', 'needs_design', 'needs_marks'];
 
     /** Statuses a new revision may be made from, and that a newer issued revision supersedes. */
     public const REVISABLE = ['issued', 'accepted', 'confirmed'];
@@ -76,6 +79,7 @@ class ProformaInvoiceService
                 // The type starts as the business's default term when it is on the list (S5 1.3).
                 'pi_type' => $this->piType($data['pi_type'] ?? $settings->default_incoterm),
                 'pi_type_place' => filled($data['pi_type_place'] ?? null) ? trim((string) $data['pi_type_place']) : null,
+                'tax_refund' => (bool) ($data['tax_refund'] ?? false),
                 'created_by' => $by->id,
             ]);
             AuditTrail::record('created', $pi, [], $this->headerValues($pi) + ['pi_number' => $pi->pi_number, 'revision' => 1]);
@@ -113,6 +117,9 @@ class ProformaInvoiceService
             }
             if (array_key_exists('pi_type_place', $data)) {
                 $data['pi_type_place'] = filled($data['pi_type_place']) ? trim((string) $data['pi_type_place']) : null;
+            }
+            if (array_key_exists('tax_refund', $data)) {
+                $data['tax_refund'] = (bool) $data['tax_refund'];
             }
 
             $old = $this->headerValues($pi);
@@ -177,6 +184,11 @@ class ProformaInvoiceService
             }
             if (array_key_exists('cartons', $data) && ($error = PiAmounts::partCartonError($data['cartons']))) {
                 throw ValidationException::withMessages(['cartons' => $error]);
+            }
+            foreach (self::REQUIREMENTS as $flag) {
+                if (array_key_exists($flag, $data)) {
+                    $data[$flag] = (bool) $data[$flag];
+                }
             }
             $data = $this->withSupplierCurrency($data, $line->supplier_currency);
 
@@ -259,17 +271,22 @@ class ProformaInvoiceService
         return $this->move($pi, ['issued'], 'accepted', ['accepted_at' => now()], __('Only an issued PI can be marked accepted.'));
     }
 
-    /** The client's deposit has arrived (informational: payments are their own records). */
     /**
      * Confirm the PI once the client's deposit has arrived (B03): client receipts on any revision,
      * in its currency, cover total × deposit % (0% needs none). A manager may confirm without it,
      * giving the reason, which stays on the PI and in the audit log.
+     *
+     * S7 2.4: the PI is marked when it has an export tax refund ($taxRefund, null leaves the mark),
+     * and the confirmation gate's warnings (a PC missing or expired, a design missing) must have
+     * been read ($warningsSeen).
      */
-    public function confirm(ProformaInvoice $pi, User $by, ?string $overrideReason = null): ProformaInvoice
+    public function confirm(ProformaInvoice $pi, User $by, ?string $overrideReason = null, ?bool $taxRefund = null, bool $warningsSeen = false): ProformaInvoice
     {
         $overrideReason = trim((string) $overrideReason);
+        app(PiGates::class)->confirm($pi)->assert($warningsSeen);
 
-        return $this->move($pi, ['issued', 'accepted'], 'confirmed', ['confirmed_at' => now()], __('Only an issued or accepted PI can be confirmed.'),
+        return $this->move($pi, ['issued', 'accepted'], 'confirmed', ['confirmed_at' => now()] + ($taxRefund === null ? [] : ['tax_refund' => $taxRefund]),
+            __('Only an issued or accepted PI can be confirmed.'),
             function (ProformaInvoice $pi) use ($by, $overrideReason) {
                 ['required' => $required, 'paid' => $paid] = $this->depositStatus($pi);
                 if (bccomp($paid, $required, 4) >= 0) {
@@ -381,7 +398,7 @@ class ProformaInvoiceService
 
             $revision = ProformaInvoice::create(Arr::only($pi->getAttributes(), [
                 'pi_number', 'client_id', 'shipped_to', 'po_number', 'po_date', 'currency', 'deposit_percent', 'terms_text', 'notes',
-                'pi_type', 'pi_type_place',
+                'pi_type', 'pi_type_place', 'tax_refund',
             ]) + [
                 'revision' => (int) ProformaInvoice::query()->where('pi_number', $pi->pi_number)->max('revision') + 1,
                 'is_current' => false,
@@ -537,6 +554,10 @@ class ProformaInvoiceService
             // supplier, and its price only when the line is bought from that same supplier.
             'supplier_id' => $given('supplier_id') ?? $product->supplier_id,
         ];
+        // What the item needs, unless the line says otherwise (S7 2.3).
+        foreach (self::REQUIREMENTS as $flag) {
+            $values[$flag] = array_key_exists($flag, $data) ? (bool) $data[$flag] : (bool) $product->{$flag};
+        }
         $sameSupplier = $values['supplier_id'] !== null && (int) $values['supplier_id'] === (int) $product->supplier_id;
         $values['supplier_price'] = $given('supplier_price') ?? ($sameSupplier ? $product->supplier_price : null);
         $values['supplier_currency'] = $given('supplier_currency') ?? ($sameSupplier && $given('supplier_price') === null ? $product->supplier_currency : null);
@@ -582,6 +603,6 @@ class ProformaInvoiceService
     private function lineAudit(PiLine $line): array
     {
         return Arr::only($line->getAttributes(), ['id', 'line_no', 'product_id', 'description', 'unit', 'cartons', 'qty_per_carton',
-            'unit_price', 'amount', 'cbm_per_carton', 'kg_per_carton', 'supplier_id', 'supplier_price', 'supplier_currency']);
+            'unit_price', 'amount', 'cbm_per_carton', 'kg_per_carton', 'supplier_id', 'supplier_price', 'supplier_currency', ...self::REQUIREMENTS]);
     }
 }

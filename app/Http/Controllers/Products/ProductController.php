@@ -7,6 +7,7 @@ use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Product;
+use App\Models\ServiceRequest;
 use App\Services\Compliance\CertificateQueries;
 use App\Services\Media\ImageStore;
 use App\Services\Products\ProductService;
@@ -91,6 +92,10 @@ class ProductController extends Controller
             'currentIds' => $current,
             'certificateState' => fn ($c) => $c->voided_at ? 'voided' : (! in_array($c->id, $current, true) ? 'replaced' : $queries->stateFor($product->id, $c->supplier_id)['state']),
             'suppliers' => $canSeeSupplier ? $this->suppliers($product->supplier_id) : collect(),
+            // S7 2.4: the PCs and designs asked for this item.
+            'requests' => ServiceRequest::query()->where('product_id', $product->id)->with(['product', 'party', 'assignee', 'creator'])->latest('id')->get(),
+            'mayRequest' => $mayRequest = ServiceRequestController::mayRequest($request->user()),
+            'recipients' => $mayRequest ? ServiceRequestController::recipients($request->user()) : collect(),
         ]);
     }
 

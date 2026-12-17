@@ -28,6 +28,8 @@ class PartyService
         'country', 'city', 'address', 'currency', 'account_manager_id', 'source', 'stage',
         'deposit_percent', 'default_destination', 'factory_address', 'products_note',
         'bank_details', 'notes', 'active', 'tracking_url_template',
+        // S7 (spec §5.10): the language notices are written in; a supplier who is a certificate agent or a designer.
+        'language', 'is_certificate_agent', 'is_designer',
     ];
 
     public const CONTACT_FIELDS = ['name', 'role', 'phone', 'whatsapp', 'wechat', 'email', 'is_primary', 'notes'];

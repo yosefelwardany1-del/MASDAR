@@ -350,4 +350,12 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   Arabic, suppliers and shipping agents Chinese), one per `dedupe_key`; a person opens it in
   WhatsApp or email, sends it and marks it sent, or cancels it. Supplier notices only to those who
   see suppliers; sales limited to their clients see theirs.
+- **PI confirmation** (`ProformaInvoices\PiGates::confirm`, read-only): PI lines carry the item's
+  needs (`ProformaInvoiceService::REQUIREMENTS`, copied in `addLine`, changed in a draft); the gate
+  warns of a PC missing/expired/expiring for the line's factory and a design missing from the
+  item's archive. `proforma_invoices.tax_refund` changes until confirmed (trigger).
+- **Requests to agents and designers** (`Compliance\ServiceRequestService`, service_requests): to a
+  supplier marked `is_certificate_agent` / `is_designer` (a notice) or to staff (a notification);
+  one open per kind, item and factory; done or cancelled, then frozen. `CertificateService::record`
+  closes the certificate requests it answers.
 

@@ -3,16 +3,20 @@
 namespace App\Http\Controllers\ProformaInvoices;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Products\ServiceRequestController;
 use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProformaInvoice;
+use App\Models\ServiceRequest;
 use App\Models\Setting;
 use App\Services\Claims\NoteQueries;
+use App\Services\Compliance\CertificateQueries;
 use App\Services\Orders\OrderStatus;
 use App\Services\ProformaInvoices\PiAmounts;
+use App\Services\ProformaInvoices\PiGates;
 use App\Services\ProformaInvoices\ProformaInvoiceService;
 use App\Services\SupplierOrders\SupplierOrderService;
 use App\Support\Access\Visibility;
@@ -116,6 +120,14 @@ class ProformaInvoiceController extends Controller
             'suppliers' => $lineForms && $seeSuppliers ? Party::query()->suppliers()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
             'units' => Lookup::options('unit'),
             'currencies' => Lookup::options('currency'),
+            // S7 2.3–2.4: each line's PC, the confirmation's checks, and the requests to agents and designers.
+            'pcStates' => $pi->lines->filter(fn ($l) => $l->needs_pc && $l->product_id)
+                ->mapWithKeys(fn ($l) => [$l->id => app(CertificateQueries::class)->stateFor($l->product_id, $l->supplier_id)]),
+            'confirmGate' => $canEdit && in_array($pi->status, ['issued', 'accepted'], true) ? app(PiGates::class)->confirm($pi) : null,
+            'requests' => ServiceRequest::query()->whereIn('proforma_invoice_id', $revisions->pluck('id'))
+                ->with(['product', 'party', 'assignee', 'creator'])->latest('id')->get(),
+            'mayRequest' => $mayRequest = ServiceRequestController::mayRequest($user),
+            'recipients' => $mayRequest ? ServiceRequestController::recipients($user) : collect(),
         ]);
     }
 
@@ -179,6 +191,8 @@ class ProformaInvoiceController extends Controller
             'pi_type' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('pi_type')))],
             'pi_type_place' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            // S7 2.4: the order has an export tax refund.
+            'tax_refund' => ['boolean'],
         ], [
             'client_id.exists' => __('Pick one of your active clients.'),
         ]);

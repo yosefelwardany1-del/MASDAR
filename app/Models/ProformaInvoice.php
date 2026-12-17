@@ -29,6 +29,7 @@ class ProformaInvoice extends Model
         return [
             'is_current' => 'boolean', 'po_date' => 'date', 'deposit_percent' => 'decimal:2',
             'issued_at' => 'datetime', 'accepted_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'tax_refund' => 'boolean',
         ];
     }
 

@@ -26,6 +26,7 @@
                     <i class="bi bi-{{ $item->blocks ? 'x-circle' : 'exclamation-circle' }}" aria-hidden="true"></i>
                     <span>{{ $item->message->render() }}</span>
                     @if($item->url)<a href="{{ $item->url }}" class="app-gate__fix">{{ __('Put it right') }}</a>@endif
+                    @if($item->actionUrl)<a href="{{ $item->actionUrl }}" class="app-gate__fix">{{ $item->actionLabel->render() }}</a>@endif
                 </li>
             @endforeach
         </ul>

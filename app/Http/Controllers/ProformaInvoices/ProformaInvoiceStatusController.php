@@ -36,8 +36,9 @@ class ProformaInvoiceStatusController extends Controller
     public function confirm(Request $request, ProformaInvoice $pi)
     {
         $this->abortUnlessVisible($request->user(), $pi);
-        $data = $request->validate(['override_reason' => ['nullable', 'string', 'max:2000']]);
-        $pi = $this->service->confirm($pi, $request->user(), $data['override_reason'] ?? null);
+        $data = $request->validate(['override_reason' => ['nullable', 'string', 'max:2000'], 'tax_refund' => ['boolean']]);
+        $pi = $this->service->confirm($pi, $request->user(), $data['override_reason'] ?? null,
+            $request->has('tax_refund_sent') ? $request->boolean('tax_refund') : null, $request->boolean('warnings_seen'));
 
         return redirect()->route('proforma-invoices.show', $pi)->with('success', $pi->deposit_override_reason
             ? __('Confirmed without the full deposit. Your reason is kept on the PI and in the audit log.')

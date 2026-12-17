@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class CertificateService
 {
-    public function __construct(private AttachmentService $attachments) {}
+    public function __construct(private AttachmentService $attachments, private ServiceRequestService $requests) {}
 
     /** @param array{supplier_id?: int|null, number: string, issuer?: string|null, issued_on?: string|null, expires_on: string, note?: string|null} $data */
     public function record(Product $product, array $data, User $by, ?UploadedFile $scan = null): ProductCertificate
@@ -38,6 +38,8 @@ class CertificateService
                 $this->attachments->store($certificate, $scan, $by->id, null, 'certificate');
             }
             AuditTrail::record('created', $certificate, [], $certificate->only(['product_id', 'supplier_id', 'number', 'issuer', 'issued_on', 'expires_on']));
+            // The agent's requests this certificate answers are done (S7 2.4).
+            $this->requests->certificateRecorded($product, $certificate->supplier_id, $certificate->number, $by);
 
             return $certificate;
         });

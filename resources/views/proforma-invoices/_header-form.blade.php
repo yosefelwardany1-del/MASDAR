@@ -96,6 +96,12 @@
     <textarea id="notes" name="notes" rows="3" class="form-control @error('notes') is-invalid @enderror" aria-describedby="notes-help">{{ old('notes', $pi?->notes) }}</textarea>
     <div class="form-text" id="notes-help">{{ __('Not printed on the PI.') }}</div>
     @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    {{-- S7 2.4: marked here or when the PI is confirmed; not printed. --}}
+    <input type="hidden" name="tax_refund" value="0">
+    <div class="form-check mt-3">
+        <input class="form-check-input" type="checkbox" name="tax_refund" value="1" id="tax_refund" @checked(old('tax_refund', $pi?->tax_refund))>
+        <label class="form-check-label" for="tax_refund">{{ __('This order has an export tax refund') }}</label>
+    </div>
 </fieldset>
 
 @push('scripts')

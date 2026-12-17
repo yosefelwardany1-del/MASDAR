@@ -60,6 +60,17 @@
         <div class="col-md-4">
             @include('parties._select', ['name' => 'currency', 'label' => __('Default currency'), 'options' => $options['currency'], 'value' => $defaultCurrency])
         </div>
+        <div class="col-md-4">
+            <label class="form-label" for="f-language">{{ __('Language of messages to them') }}</label>
+            <select name="language" id="f-language" class="form-select @error('language') is-invalid @enderror" aria-describedby="f-language-help">
+                <option value="">{{ __('By kind') }}</option>
+                @foreach(['ar' => 'العربية', 'en' => 'English', 'zh_CN' => '中文'] as $code => $name)
+                    <option value="{{ $code }}" @selected(old('language', $party?->language) === $code)>{{ $name }}</option>
+                @endforeach
+            </select>
+            @error('language')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text" id="f-language-help">{{ __('By kind: clients in Arabic, suppliers and shipping agents in Chinese.') }}</div>
+        </div>
         <div class="col-12">
             <label class="form-label" for="f-address">{{ __('Address') }}</label>
             <textarea name="address" id="f-address" rows="2" class="form-control @error('address') is-invalid @enderror">{{ old('address', $party?->address) }}</textarea>
@@ -120,6 +131,18 @@
                 <label class="form-label" for="f-products_note">{{ __('What they make') }}</label>
                 <textarea name="products_note" id="f-products_note" rows="2" class="form-control @error('products_note') is-invalid @enderror">{{ old('products_note', $party?->products_note) }}</textarea>
                 @error('products_note')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            {{-- S7 2.4: requests for a SABER certificate or a design go to suppliers marked here. --}}
+            <div class="col-12">
+                <span class="form-label d-block">{{ __('Services') }}</span>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="is_certificate_agent" value="1" id="f-is_certificate_agent" @checked(old('is_certificate_agent', $party?->is_certificate_agent))>
+                    <label class="form-check-label" for="f-is_certificate_agent">{{ __('Certificate agent (SABER)') }}</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="is_designer" value="1" id="f-is_designer" @checked(old('is_designer', $party?->is_designer))>
+                    <label class="form-check-label" for="f-is_designer">{{ __('Designer') }}</label>
+                </div>
             </div>
             @if($canSeeBank)
                 <div class="col-12">

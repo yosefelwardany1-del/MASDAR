@@ -381,6 +381,8 @@ abstract class PartyController extends Controller
             'currency' => ['nullable', 'string', 'size:3', $lookup('currency')],
             'notes' => ['nullable', 'string', 'max:5000'],
             'active' => ['boolean'],
+            // S7: notices to them are written in this language; empty: by kind (clients Arabic, others Chinese).
+            'language' => ['nullable', Rule::in(['ar', 'en', 'zh_CN'])],
         ];
         if ($writes(PartyKind::Client)) {
             $rules += [
@@ -395,6 +397,8 @@ abstract class PartyController extends Controller
             $rules += [
                 'factory_address' => ['nullable', 'string', 'max:2000'],
                 'products_note' => ['nullable', 'string', 'max:2000'],
+                'is_certificate_agent' => ['boolean'],
+                'is_designer' => ['boolean'],
             ];
             if (Visibility::canSeeSupplierPrices($user)) {
                 $rules['bank_details'] = ['nullable', 'string', 'max:2000'];
@@ -417,6 +421,10 @@ abstract class PartyController extends Controller
         $data = $request->validate($rules);
         unset($data['kinds']);
         $data['active'] = $request->boolean('active');
+        if ($writes(PartyKind::Supplier)) {
+            $data['is_certificate_agent'] = $request->boolean('is_certificate_agent');
+            $data['is_designer'] = $request->boolean('is_designer');
+        }
         // Only the kinds the user may write are sent; the others stay as they are.
         foreach (PartyKind::cases() as $k) {
             if ($this->mayWriteKind($user, $k)) {
