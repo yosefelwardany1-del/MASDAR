@@ -19,6 +19,7 @@
 <x-page-header :title="__('Order board')" :subtitle="__('Each client order and the stage it has reached: what is done, what is moving and what needs action.')">
     <x-slot:actions>
         <a href="{{ $url(['export' => 'xlsx', 'page' => null]) }}" class="btn btn-light"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>{{ __('Export to Excel') }}</a>
+        <a href="{{ route('exceptions.index') }}" class="btn btn-light"><i class="bi bi-shield-exclamation" aria-hidden="true"></i>{{ __('Exceptions report') }}</a>
         <a href="{{ route('proforma-invoices.index') }}" class="btn btn-light"><i class="bi bi-receipt" aria-hidden="true"></i>{{ __('Proforma invoices (PI)') }}</a>
     </x-slot:actions>
 </x-page-header>

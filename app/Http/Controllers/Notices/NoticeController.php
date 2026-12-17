@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Notices;
 use App\Http\Controllers\Controller;
 use App\Models\PartyNotice;
 use App\Models\User;
+use App\Services\Notices\NoticeQueries;
 use App\Services\Notices\NoticeService;
 use App\Services\WhatsApp\PhoneNumber;
-use App\Support\Access\Visibility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,17 +67,7 @@ class NoticeController extends Controller
 
     private function visibleTo(Builder $query, User $user): Builder
     {
-        $seesSuppliers = Visibility::canSeeSupplierPrices($user);
-        $ownOnly = Visibility::ownClientsOnly($user);
-
-        return $query->whereHas('party', function (Builder $party) use ($seesSuppliers, $ownOnly, $user) {
-            if (! $seesSuppliers) {
-                $party->where('is_supplier', false);
-            }
-            if ($ownOnly) {
-                $party->where(fn (Builder $q) => $q->where('is_client', false)->orWhere('account_manager_id', $user->id));
-            }
-        });
+        return app(NoticeQueries::class)->visibleTo($query, $user);
     }
 
     /** @return array{whatsapp: ?string, email: ?string} links that open the party's app with the words filled in */

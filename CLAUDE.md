@@ -413,6 +413,11 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   from it) and `forContainer($container, $viewer)` read entries from the tables that hold them, oldest first; shown by
   `partials/timeline` (#history). Factories, costs and expenses only for `Visibility::canSeeSupplierPrices`; a salesperson
   limited to own clients sees only their clients' loads and messages. A new kind of event adds its entry there.
+- **Exceptions and each person's day** (S7 section 6, read-only): `Reports\ExceptionsReport::for($user)` (route `exceptions.index`,
+  sign-in only; a part is null for whoever's screens don't cover it): late order contracts, orders stuck longer than
+  `BusinessSetting::stuck_days`, containers past their ETA, PCs expired or missing on open orders, office expenses whose payment has
+  no proof, and supplier balances where the documents and the books differ. The home page's "Your day" and the morning summary
+  count `NoticeQueries::openCount`, `PostingQueue::waitingCount` and open `service_requests` assigned to the reader.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ServiceRequest;
 use App\Security\Roles;
+use App\Services\Accounting\PostingQueue;
 use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
 use App\Services\Dashboard\PerformanceQueries;
+use App\Services\Notices\NoticeQueries;
 use App\Services\SupplierOrders\SupplierDues;
 use App\Support\Access\Visibility;
 use Illuminate\Contracts\View\View;
@@ -45,6 +48,12 @@ class DashboardController extends Controller
             'performance' => $user->can('analytics.view') ? app(PerformanceQueries::class)->for($user) : null,
             // S7 (spec §5.10): SABER certificates expired or expiring, for those who see products.
             'certificates' => $user->can('products.view') ? app(CertificateQueries::class)->expiring(10) : collect(),
+            // S7 section 6: each person's day — messages to send, entries to post, requests assigned to them.
+            'myDay' => [
+                'notices' => $user->can('notices.view') ? app(NoticeQueries::class)->openCount($user) : null,
+                'to_post' => $user->can('accounting.edit') ? app(PostingQueue::class)->waitingCount() : null,
+                'requests' => ServiceRequest::query()->with('product:id,code,name')->where('assigned_to', $user->id)->whereNull('closed_at')->orderBy('id')->limit(10)->get(),
+            ],
             'seesOrders' => $seesOrders,
             'seesContainers' => $seesContainers,
         ]);

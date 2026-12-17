@@ -148,4 +148,12 @@ class PostingQueue
             ->with('client')->withSum('lines', 'amount')
             ->orderBy('issued_on')->orderBy('id')->get();
     }
+
+    /** S7 section 4: how many documents wait to be posted, over every list of the queue. */
+    public function waitingCount(): int
+    {
+        return $this->payments()->count() + $this->invoices()->count() + $this->bills()->count() + $this->payrolls()->count()
+            + $this->tradeNotes()->count() + $this->expenseClaims()->count() + $this->serviceInvoices()->count()
+            + $this->operationExpenses()->count() + $this->freightBills()->count();
+    }
 }

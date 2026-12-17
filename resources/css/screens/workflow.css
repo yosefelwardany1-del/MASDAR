@@ -20,3 +20,7 @@
 .app-gate__item--warn > .bi { color: var(--app-warning); }
 .app-gate__fix { margin-inline-start: auto; white-space: nowrap; font-weight: 600; }
 .app-gate__go-on { margin-block-start: .5rem; }
+
+/* S7 section 6: the exceptions report — a part with nothing in it is one quiet line. */
+.app-exceptions__clear { display: flex; gap: .45rem; align-items: center; margin: 0; padding: .85rem 1rem; color: var(--app-muted); font-size: .875rem; }
+.app-exceptions__clear > .bi { color: var(--app-success); }

@@ -4,10 +4,13 @@ namespace App\Console\Commands;
 
 use App\Models\Party;
 use App\Models\ProductCertificate;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Security\Roles;
+use App\Services\Accounting\PostingQueue;
 use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
+use App\Services\Notices\NoticeQueries;
 use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
 use App\Services\SupplierOrders\SupplierDues;
@@ -19,7 +22,8 @@ use Illuminate\Support\Facades\Route;
 /**
  * Each morning (China time), one in-app summary per person (spec §7): the order steps late or
  * due on the orders they follow, the containers late or arriving for the clients they manage,
- * and their own tasks due. One message per person per day, never one per row.
+ * their own tasks due, and their day (S7 section 6): messages to send, items to post and requests
+ * assigned to them. One message per person per day, never one per row.
  */
 class SendDailyAlerts extends Command
 {
@@ -122,6 +126,17 @@ class SendDailyAlerts extends Command
 
             if ($user->can('crm.view') && ($tasks = $attention->tasks($user->id, 1000)->count())) {
                 $lines[] = Text::choice('{1} One task is due.|[2,*] :count tasks are due.', $tasks, ['count' => $tasks]);
+            }
+
+            // S7 section 6: each person's day — messages to send, entries to post, requests assigned to them.
+            if ($user->can('notices.view') && ($open = app(NoticeQueries::class)->openCount($user))) {
+                $lines[] = Text::choice('{1} One message to a client or supplier waits to be sent.|[2,*] :count messages to clients and suppliers wait to be sent.', $open, ['count' => $open]);
+            }
+            if ($user->can('accounting.edit') && ($waiting ??= app(PostingQueue::class)->waitingCount())) {
+                $lines[] = Text::choice('{1} One item waits to be posted.|[2,*] :count items wait to be posted.', $waiting, ['count' => $waiting]);
+            }
+            if ($assigned = ServiceRequest::query()->where('assigned_to', $user->id)->whereNull('closed_at')->count()) {
+                $lines[] = Text::choice('{1} One request is assigned to you.|[2,*] :count requests are assigned to you.', $assigned, ['count' => $assigned]);
             }
 
             if ($lines !== []) {

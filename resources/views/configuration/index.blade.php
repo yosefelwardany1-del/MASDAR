@@ -116,6 +116,10 @@
                         <input id="eta_warning_days" name="eta_warning_days" type="number" min="0" max="90" class="form-control app-num @error('eta_warning_days') is-invalid @enderror" value="{{ old('eta_warning_days', $setting->eta_warning_days) }}">@error('eta_warning_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="stuck_days">{{ __('An order is stuck after this many days in a stage') }}</label>
+                        <input id="stuck_days" name="stuck_days" type="number" min="1" max="365" class="form-control app-num @error('stuck_days') is-invalid @enderror" value="{{ old('stuck_days', $setting->stuck_days) }}">@error('stuck_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-md-6 col-lg-4">
                         <label class="form-label" for="pc_warning_days">{{ __('Warn this many days before a SABER certificate (PC) expires') }}</label>
                         <input id="pc_warning_days" name="pc_warning_days" type="number" min="0" max="365" class="form-control app-num @error('pc_warning_days') is-invalid @enderror" value="{{ old('pc_warning_days', $setting->pc_warning_days) }}">@error('pc_warning_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>

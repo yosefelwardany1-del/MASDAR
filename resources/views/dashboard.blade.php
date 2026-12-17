@@ -82,6 +82,40 @@
         </div>
     @endif
 
+    {{-- S7 section 6: what is waiting on this person today. --}}
+    @php
+        $dayLinks = array_filter([
+            $myDay['notices'] ? [route('notices.index'), 'bi-send', trans_choice('{1} One message to send|[2,*] :count messages to send', $myDay['notices'], ['count' => $myDay['notices']])] : null,
+            $myDay['to_post'] ? [route('accounting.to-post.index'), 'bi-journal-check', trans_choice('{1} One item waiting to be posted|[2,*] :count items waiting to be posted', $myDay['to_post'], ['count' => $myDay['to_post']])] : null,
+        ]);
+    @endphp
+    <section class="app-card mb-4" aria-labelledby="day-head">
+        <div class="app-card__head border-bottom" id="day-head">
+            <i class="bi bi-sun" aria-hidden="true"></i><span>{{ __('Your day') }}</span>
+            <a href="{{ route('exceptions.index') }}" class="ms-auto small"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> {{ __('Exceptions report') }}</a>
+        </div>
+        @if(! $dayLinks && $myDay['requests']->isEmpty())
+            <p class="text-secondary small p-3 mb-0">{{ __('Nothing is waiting on you.') }}</p>
+        @else
+            <ul class="list-group list-group-flush">
+                @foreach($dayLinks as [$href, $icon, $text])
+                    <li class="list-group-item"><a href="{{ $href }}"><i class="bi {{ $icon }}" aria-hidden="true"></i> {{ $text }}</a></li>
+                @endforeach
+                @foreach($myDay['requests'] as $request)
+                    <li class="list-group-item">
+                        @php $what = __('Requested of you: :what for :item', ['what' => __(\App\Models\ServiceRequest::KINDS[$request->kind] ?? $request->kind), 'item' => trim(($request->product?->code ?? '').' '.($request->product?->name ?? ''))]); @endphp
+                        @can('products.view')
+                            <a href="{{ route('products.show', $request->product_id) }}#requests"><i class="bi bi-send-check" aria-hidden="true"></i> {{ $what }}</a>
+                        @else
+                            <i class="bi bi-send-check" aria-hidden="true"></i> {{ $what }}
+                        @endcan
+                        <span class="small text-secondary app-num ms-1">{{ $request->created_at?->toDateString() }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
     <div class="row g-3">
         @if($seesOrders)
             <div class="col-xl-6">

@@ -75,6 +75,8 @@ class ConfigurationController extends Controller
             // S7 2.12, Q-T7: what a container's commission is a percentage of; unset until MASDAR says.
             'commission_base' => ['sometimes', 'nullable', Rule::in(['cost', 'value'])],
             'eta_warning_days' => 'required|integer|min:0|max:90',
+            // S7 section 6: an order stuck in a stage longer than this shows on the exceptions report.
+            'stuck_days' => 'sometimes|required|integer|min:1|max:365',
             // HR and payroll (spec §5.7); rates and bases stay empty until MASDAR gives them (Q-H3).
             'payroll_currency' => ['sometimes', 'required', Rule::in($currencies)],
             'hr_document_warning_days' => 'sometimes|required|integer|min:0|max:365',
