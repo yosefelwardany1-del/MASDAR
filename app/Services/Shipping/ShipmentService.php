@@ -90,6 +90,28 @@ class ShipmentService
         });
     }
 
+    /**
+     * S7 2.12: how the container is invoiced to the client — by the goods' selling price, or by a
+     * commission, a percentage (what of is open: Q-T7, business_settings.commission_base).
+     */
+    public function setInvoiceBasis(Container $container, string $basis, ?string $rate, User $by): Container
+    {
+        if (! in_array($basis, ['selling_price', 'commission'], true)) {
+            throw ValidationException::withMessages(['invoice_basis' => __('Choose how the container is invoiced.')]);
+        }
+        if ($basis === 'commission' && (blank($rate) || ! preg_match('/^\d{1,3}(\.\d{1,4})?$/', (string) $rate) || bccomp((string) $rate, '0', 4) <= 0 || bccomp((string) $rate, '100', 4) > 0)) {
+            throw ValidationException::withMessages(['commission_rate' => __('Enter the commission, a percentage above 0 and up to 100.')]);
+        }
+
+        return DB::transaction(function () use ($container, $basis, $rate) {
+            $old = $container->only(['invoice_basis', 'commission_rate']);
+            $container->update(['invoice_basis' => $basis, 'commission_rate' => $basis === 'commission' ? $rate : null]);
+            AuditTrail::record('invoice_basis_set', $container, $old, $container->refresh()->only(['invoice_basis', 'commission_rate']));
+
+            return $container;
+        });
+    }
+
     /** Books $order on $shipment and marks its "booking" step done (once). */
     public function bookOrder(Shipment $shipment, SupplierOrder $order, User $by): ShipmentOrder
     {

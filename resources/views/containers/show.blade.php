@@ -536,6 +536,8 @@
 
 @include('containers._sc')
 
+@include('containers._freight')
+
 @include('supplier-orders._expenses', ['expenses' => $expenses, 'fixedContainer' => $container, 'orderOptions' => $expenseOrders])
 
 @include('partials.attachments', ['attachable' => $container, 'type' => 'containers'])

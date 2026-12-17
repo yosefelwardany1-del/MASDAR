@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Shipping\ContainerController;
 use App\Http\Controllers\Shipping\ContainerTrackingController;
+use App\Http\Controllers\Shipping\FreightBillController;
 use App\Http\Controllers\Shipping\FreightRequestController;
 use App\Http\Controllers\Shipping\ShipmentCertificateController;
 use App\Http\Controllers\Shipping\ShipmentController;
@@ -71,3 +72,14 @@ Route::post('containers/{container}/sc', [ShipmentCertificateController::class, 
     ->whereNumber('container')->middleware('can:containers.edit')->name('containers.sc.store');
 Route::post('shipment-certificates/{sc}/void', [ShipmentCertificateController::class, 'void'])
     ->whereNumber('sc')->middleware('can:containers.edit')->name('containers.sc.void');
+
+// S7 2.12: the shipping agent's freight bill of a container, and the container's invoice to each client
+// (by selling price or by commission) once its costs are complete.
+Route::post('containers/{container}/freight-bills', [FreightBillController::class, 'store'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.freight-bills.store');
+Route::post('freight-bills/{bill}/void', [FreightBillController::class, 'void'])
+    ->whereNumber('bill')->middleware('can:containers.edit')->name('containers.freight-bills.void');
+Route::put('containers/{container}/invoice-basis', [ContainerController::class, 'updateInvoiceBasis'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.invoice-basis');
+Route::get('containers/{container}/invoice', [ContainerController::class, 'invoice'])
+    ->whereNumber('container')->middleware(['can:containers.view', 'can:proforma_invoices.view'])->name('containers.invoice');

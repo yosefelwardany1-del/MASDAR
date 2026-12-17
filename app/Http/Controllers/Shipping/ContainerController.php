@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\SupplierOrders\OperationExpenseController;
 use App\Models\BusinessSetting;
 use App\Models\Container;
+use App\Models\ContainerFreightBill;
 use App\Models\Lookup;
 use App\Models\OperationExpense;
 use App\Models\Party;
@@ -15,9 +16,12 @@ use App\Models\ShipmentCertificate;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Accounting\AccountingException;
+use App\Services\Accounting\Ledger;
 use App\Services\Shipping\ContainerPermissionService;
 use App\Services\Shipping\ContainerPlanQueries;
 use App\Services\Shipping\ContainerPlanService;
+use App\Services\Shipping\FreightBillService;
 use App\Services\Shipping\LoadingGates;
 use App\Services\Shipping\NearbyOrders;
 use App\Services\Shipping\ShipmentService;
@@ -113,6 +117,11 @@ class ContainerController extends Controller
             'scGate' => $shipped->scRequest($container),
             'boardGate' => $shipped->crossesBoard($container, 'on_board') ? $shipped->onBoard($container) : null,
             // Certificate agents are suppliers: listed to those who see suppliers.
+            // S7 2.12: the agent's freight bill and what invoicing the container waits for.
+            'freightBills' => ContainerFreightBill::query()->where('container_id', $container->id)->with(['agent', 'creator', 'voider', 'attachments'])->orderByDesc('id')->get(),
+            'freightPrefill' => app(FreightBillService::class)->prefill($container),
+            'shippingAgents' => Party::query()->shippingCompanies()->where('active', true)->orderBy('name')->get(['id', 'name']),
+            'invoiceGate' => $shipped->invoice($container),
             'certificateAgents' => Visibility::canSeeSupplierPrices($user) ? Party::query()->where('is_certificate_agent', true)->where('active', true)->orderBy('name')->get(['id', 'name']) : collect(),
             'expenseOrders' => SupplierOrder::query()->whereIn('id', DB::table('shipment_orders')->where('shipment_id', $container->shipment_id)->select('supplier_order_id'))->orderBy('number')->get(['id', 'number', 'currency']),
         ] + OperationExpenseController::formData($user, 'loading'));
@@ -277,6 +286,102 @@ class ContainerController extends Controller
             'country' => $english('country', $client->country),
             'units' => Lookup::query()->where('list', 'unit')->pluck('name', 'code')->all(),
         ]);
+    }
+
+    /**
+     * S7 2.12: the container's invoice to one client, once its costs are complete (ShippedGates::invoice).
+     * By the goods' selling price (the PI prices), or by a commission: the goods at their value (the PI
+     * prices) or their cost (the order contracts' prices, converted to the PI currency at the rate of
+     * the invoice date), as Lists & options says (Q-T7), plus the commission. English, like the PI.
+     */
+    public function invoice(Request $request, Container $container)
+    {
+        $user = $request->user();
+        abort_unless($this->queries->canSeeContainer($user, $container) && $user->can('proforma_invoices.view'), 404);
+        $gate = app(ShippedGates::class)->invoice($container);
+        if (! $gate->passes()) {
+            return view('containers.invoice-blocked', ['container' => $container, 'gate' => $gate]);
+        }
+        $client = Party::query()->clients()->visibleTo($user)->findOrFail($request->integer('client'));
+        $lines = $this->queries->invoiceLines($container->id, $client->id);
+        abort_if($lines->isEmpty(), 404);
+        $shipment = $container->shipment;
+        $business = BusinessSetting::current();
+        $date = now()->toDateString();
+        $commission = null;
+        if ($container->invoice_basis === 'commission') {
+            $base = $business->commission_base;
+            if ($base === 'cost') {
+                abort_unless(Visibility::canSeeSupplierPrices($user), 403);
+                $lines = $this->atCost($lines, $container->id, $date);
+            }
+            $commission = ['rate' => (string) $container->commission_rate, 'base' => $base, 'by' => $lines->groupBy('currency')->map(
+                fn ($rows) => bcdiv(bcmul($rows->reduce(fn ($c, $r) => bcadd($c, (string) $r->amount, 4), '0'), (string) $container->commission_rate, 6), '100', 2))->all()];
+        }
+        $setting = Setting::current();
+        $english = fn (string $list, ?string $code) => $code ? (Lookup::query()->where('list', $list)->where('code', $code)->value('name') ?? $code) : '';
+
+        return view('containers.commercial-invoice', [
+            'heading' => 'INVOICE',
+            'commission' => $commission,
+            'container' => $container,
+            'shipment' => $shipment,
+            'client' => $client,
+            'lines' => $lines,
+            'number' => 'INV-'.$shipment->number.'-'.$client->code,
+            'date' => $date,
+            'incoterm' => $shipment->incoterm ?: $business->default_incoterm,
+            'bank' => $business->invoice_bank_details,
+            'companyName' => $setting->company_name,
+            'logoUrl' => $setting->logo ? route('settings.logo') : asset('images/masdar-logo.png'),
+            'address' => $business->company_address,
+            'phone' => $business->company_phone,
+            'pol' => $english('port', $shipment->port_of_loading),
+            'pod' => $english('port', $shipment->port_of_discharge),
+            'country' => $english('country', $client->country),
+            'units' => Lookup::query()->where('list', 'unit')->pluck('name', 'code')->all(),
+        ]);
+    }
+
+    /** The invoice lines at the order contracts' prices, converted to each PI's currency on $date. */
+    private function atCost(Collection $lines, int $containerId, string $date): Collection
+    {
+        $ledger = app(Ledger::class);
+        $costs = DB::table('container_loads as cl')
+            ->join('supplier_order_lines as sol', 'sol.id', '=', 'cl.supplier_order_line_id')
+            ->join('supplier_orders as so', 'so.id', '=', 'sol.supplier_order_id')
+            ->where('cl.container_id', $containerId)->whereIn('sol.pi_line_id', $lines->pluck('id'))
+            ->groupBy('sol.pi_line_id', 'so.currency')
+            ->selectRaw('sol.pi_line_id, so.currency, ROUND(SUM(cl.cartons * sol.qty_per_carton * sol.unit_price), 4) AS amount')
+            ->get()->groupBy('pi_line_id');
+
+        return $lines->map(function ($line) use ($costs, $ledger, $date) {
+            $parts = $costs[$line->id] ?? collect();
+            try {
+                $amount = $parts->reduce(fn ($c, $p) => bcadd($c, $p->currency === $line->currency ? (string) $p->amount
+                    : bcdiv(bcmul((string) $p->amount, $ledger->rateOn($p->currency, $date), 10), $ledger->rateOn($line->currency, $date), 4), 4), '0');
+            } catch (AccountingException $e) {
+                throw ValidationException::withMessages(['invoice' => $e->getMessage()]);
+            }
+            $line = clone $line;
+            $line->amount = $amount;
+            $line->unit_price = bccomp((string) $line->qty, '0', 4) > 0 ? bcdiv($amount, (string) $line->qty, 4) : '0';
+
+            return $line;
+        });
+    }
+
+    /** S7 2.12: how the container is invoiced — by selling price or by commission. */
+    public function updateInvoiceBasis(Request $request, Container $container)
+    {
+        abort_unless($this->queries->canSeeContainer($request->user(), $container), 404);
+        $data = $request->validate([
+            'invoice_basis' => ['required', Rule::in(['selling_price', 'commission'])],
+            'commission_rate' => 'nullable|required_if:invoice_basis,commission|numeric|gt:0|max:100',
+        ]);
+        $this->service->setInvoiceBasis($container, $data['invoice_basis'], isset($data['commission_rate']) ? (string) $data['commission_rate'] : null, $request->user());
+
+        return redirect()->to(route('containers.show', $container).'#invoice')->with('success', __('Saved.'));
     }
 
     /** Read-only, for the status stepper: each container status's place along the path (code => sort). */

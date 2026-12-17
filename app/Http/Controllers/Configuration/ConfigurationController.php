@@ -72,6 +72,8 @@ class ConfigurationController extends Controller
             // S7: warn this many days before a SABER certificate (PC) expires.
             'pc_warning_days' => 'sometimes|required|integer|min:0|max:365',
             'fob_nearby_km' => 'sometimes|required|integer|min:1|max:2000',
+            // S7 2.12, Q-T7: what a container's commission is a percentage of; unset until MASDAR says.
+            'commission_base' => ['sometimes', 'nullable', Rule::in(['cost', 'value'])],
             'eta_warning_days' => 'required|integer|min:0|max:90',
             // HR and payroll (spec §5.7); rates and bases stay empty until MASDAR gives them (Q-H3).
             'payroll_currency' => ['sometimes', 'required', Rule::in($currencies)],

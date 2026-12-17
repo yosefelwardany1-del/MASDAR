@@ -123,6 +123,14 @@
                         <label class="form-label" for="fob_nearby_km">{{ __('Suggest the FOB orders of factories within this many km') }}</label>
                         <input id="fob_nearby_km" name="fob_nearby_km" type="number" min="1" max="2000" class="form-control app-num @error('fob_nearby_km') is-invalid @enderror" value="{{ old('fob_nearby_km', $setting->fob_nearby_km) }}">@error('fob_nearby_km')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="commission_base">{{ __('A container invoiced by commission: the commission is a percentage of') }}</label>
+                        <select id="commission_base" name="commission_base" class="form-select @error('commission_base') is-invalid @enderror">
+                            <option value="">{{ __('Not decided — commission invoices wait') }}</option>
+                            <option value="cost" @selected(old('commission_base', $setting->commission_base) === 'cost')>{{ __('The goods\' cost (the order contracts\' prices)') }}</option>
+                            <option value="value" @selected(old('commission_base', $setting->commission_base) === 'value')>{{ __('The goods\' value (the PI prices)') }}</option>
+                        </select>@error('commission_base')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
                 </div>
             </x-section>
 

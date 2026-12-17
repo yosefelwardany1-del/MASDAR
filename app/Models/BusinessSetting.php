@@ -61,6 +61,7 @@ class BusinessSetting extends Model
         'sourcing_prefix' => 'RFQ',
         'freight_request_prefix' => 'FRQ',
         'fob_nearby_km' => 50,
+        'commission_base' => null,
         'expense_claim_prefix' => 'EXP',
         'asset_prefix' => 'FA',
         'sample_prefix' => 'SMP',

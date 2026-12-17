@@ -396,6 +396,11 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   waits for every item to be priced, with its HS code and a valid PC for its factory; "On board" waits for the SC (trigger
   `container_events_sc_guard`, checked when the status first reaches it) and the proofs of office-paid loading expenses. A caller of
   `ContainerTrackingService::recordStatus` without a screen passes its warnings; the screen sends `warnings_seen`.
+- **Freight bill and container invoice** (`Shipping\FreightBillService`, writer of container_freight_bills; the invoice basis
+  through `ShipmentService::setInvoiceBasis`): the agent's bill per container (inland and sea, each its currency, document
+  attached), posted from the accounting queue by `PostingService::postFreightBill` (source `container_freight_bill`, counted in
+  `ProfitQueries::containerCosts`); voided only once its entry is reversed (trigger). `ShippedGates::invoice` holds the client's
+  container invoice (`containers.invoice`) until the bill is in; commission invoices need `commission_base` (Q-T7).
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

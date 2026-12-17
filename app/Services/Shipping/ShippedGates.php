@@ -2,11 +2,14 @@
 
 namespace App\Services\Shipping;
 
+use App\Models\BusinessSetting;
 use App\Models\Container;
+use App\Models\ContainerFreightBill;
 use App\Models\Lookup;
 use App\Models\OperationExpense;
 use App\Models\Payment;
 use App\Models\ShipmentCertificate;
+use App\Services\Accounting\PostingService;
 use App\Services\Compliance\CertificateQueries;
 use App\Services\Workflow\GateResult;
 use App\Support\Text;
@@ -102,6 +105,37 @@ final class ShippedGates
                 'date' => $expense->incurred_on->toDateString(), 'amount' => number_format((float) $expense->amount, 2), 'currency' => $expense->currency,
             ]), $expense->payment_id ? route('payments.show', $expense->payment_id) : null);
         }
+
+        return $gate;
+    }
+
+    /**
+     * Before the container is invoiced to the client (S7 2.12): its costs are complete — the shipping
+     * agent's freight bill recorded with its document (not needed when every PI in it is EXW: the
+     * client carries the goods from the factory), and posted to the agent's statement (a warning
+     * while accounting has not posted it). A commission invoice waits until MASDAR says what the
+     * commission is a percentage of (Q-T7).
+     */
+    public function invoice(Container $container): GateResult
+    {
+        $gate = GateResult::for(Text::of('Before the container is invoiced'));
+        $bill = ContainerFreightBill::query()->where('container_id', $container->id)->whereNull('voided_at')->first();
+        $types = DB::table('container_loads as cl')
+            ->join('supplier_order_lines as sol', 'sol.id', '=', 'cl.supplier_order_line_id')
+            ->join('pi_lines as pl', 'pl.id', '=', 'sol.pi_line_id')
+            ->join('proforma_invoices as pi', 'pi.id', '=', 'pl.proforma_invoice_id')
+            ->where('cl.container_id', $container->id)->distinct()->pluck('pi.pi_type');
+        $exWorks = $types->isNotEmpty() && $types->every(fn ($t) => $t === 'EXW');
+        $fix = route('containers.show', $container).'#freight';
+        $gate->blockIf(! $bill && ! $exWorks, Text::of('Record the shipping agent\'s freight bill first: the container is invoiced once its costs are complete.'), $fix);
+        if ($bill) {
+            $posted = DB::table('journal_entries')->where('source_type', PostingService::SOURCE_FREIGHT_BILL)->where('source_id', $bill->id)->whereNull('reverses_entry_id')->exists();
+            $gate->warnIf(! $posted, Text::of('The freight bill is not posted to the shipping agent\'s statement yet.'),
+                auth()->user()?->can('accounting.edit') ? route('accounting.to-post.index').'#freight-bills' : null);
+        }
+        $gate->blockIf($container->invoice_basis === 'commission' && blank(BusinessSetting::current()->commission_base),
+            Text::of('Choose on Lists & options what the commission is a percentage of.'),
+            auth()->user()?->can('configuration.edit') ? route('configuration.index').'#commission_base' : null);
 
         return $gate;
     }

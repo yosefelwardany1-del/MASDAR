@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\Container;
+use App\Models\ContainerFreightBill;
 use App\Models\ExpenseClaim;
 use App\Models\Lookup;
 use App\Models\OperationExpense;
@@ -41,6 +42,7 @@ class PostingQueueController extends Controller
             'claims' => $queue->expenseClaims(),
             'serviceInvoices' => $queue->serviceInvoices(),
             'expenses' => $queue->operationExpenses(),
+            'freightBills' => $queue->freightBills(),
             'shippingCompanies' => Party::query()->shippingCompanies()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']),
             'containers' => Container::query()->orderByDesc('id')->limit(500)->get(['id', 'container_no', 'shipment_id']),
             'currencies' => array_keys(Lookup::options('currency')) ?: [$ledger->bookCurrency()],
@@ -120,6 +122,16 @@ class PostingQueueController extends Controller
     public function postAllExpenses(Request $request, PostingQueue $queue, PostingService $posting)
     {
         return $this->all($queue->operationExpenses(), fn (OperationExpense $e) => $posting->postOperationExpense($e, $request->user()), fn (OperationExpense $e) => $e->supplierOrder?->number ?? (string) $e->id);
+    }
+
+    public function postFreightBill(Request $request, ContainerFreightBill $bill, PostingService $posting)
+    {
+        return $this->one(fn () => $posting->postFreightBill($bill, $request->user()));
+    }
+
+    public function postAllFreightBills(Request $request, PostingQueue $queue, PostingService $posting)
+    {
+        return $this->all($queue->freightBills(), fn (ContainerFreightBill $b) => $posting->postFreightBill($b, $request->user()), fn (ContainerFreightBill $b) => $b->container?->container_no ?: '#'.$b->container_id);
     }
 
     public function postServiceInvoice(Request $request, ServiceInvoice $invoice, PostingService $posting)

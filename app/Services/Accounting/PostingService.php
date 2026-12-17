@@ -4,6 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Models\Account;
 use App\Models\Container;
+use App\Models\ContainerFreightBill;
 use App\Models\ExpenseClaim;
 use App\Models\FixedAsset;
 use App\Models\JournalEntry;
@@ -62,6 +63,9 @@ class PostingService
     public const SOURCE_SERVICE_INVOICE = 'service_invoice';
 
     public const SOURCE_OPERATION_EXPENSE = 'operation_expense';
+
+    /** S7 2.12: a container's freight bill from its shipping agent. */
+    public const SOURCE_FREIGHT_BILL = 'container_freight_bill';
 
     /**
      * The sides of each posting rule that the rule sets. For payments the other side is the
@@ -700,6 +704,40 @@ class PostingService
             $this->line($this->ruleAccount('shipping_bill', 'debit'), 'debit', $book, $currency, $amount, $rate, null, $memo),
             $this->line($this->ruleAccount('shipping_bill', 'credit'), 'credit', $book, $currency, $amount, $rate, $company->id, $memo),
         ], $by);
+    }
+
+    /**
+     * A container's freight bill (S7 2.12; event shipping_bill, source container_freight_bill): for
+     * each part billed — inland and sea freight, each in its own currency at the rate of the bill
+     * date — Dr the rule's debit (5201) / Cr the rule's credit (2301, party = the shipping agent),
+     * so the agent's statement shows it payable in the currency it was billed in.
+     */
+    public function postFreightBill(ContainerFreightBill $bill, User $by): JournalEntry
+    {
+        $this->authorize($by, 'accounting.edit');
+        $bill = ContainerFreightBill::query()->with(['agent', 'container'])->findOrFail($bill->id);
+        $container = $bill->container->container_no ?: '#'.$bill->container_id;
+        if ($bill->isVoided()) {
+            throw new AccountingException(__('The freight bill of :container is voided; it is not posted.', ['container' => $container]));
+        }
+        if ($posted = $this->ledger->postingOf(self::SOURCE_FREIGHT_BILL, $bill->id, 'shipping_bill')) {
+            throw new AccountingException(__('The freight bill of :container is already posted (:entry).', ['container' => $container, 'entry' => $posted->number]));
+        }
+        $date = $bill->bill_date->toDateString();
+        $memo = $bill->bill_no ? $container.' · '.$bill->bill_no : $container;
+        $lines = [];
+        foreach ($bill->parts() as $part) {
+            $rate = $part['currency'] === $this->ledger->bookCurrency() ? '1.000000' : $this->ledger->rateOn($part['currency'], $date);
+            $book = $this->book($part['amount'], $rate);
+            $lines[] = $this->line($this->ruleAccount('shipping_bill', 'debit'), 'debit', $book, $part['currency'], $part['amount'], $rate, null, $memo);
+            $lines[] = $this->line($this->ruleAccount('shipping_bill', 'credit'), 'credit', $book, $part['currency'], $part['amount'], $rate, $bill->agent_id, $memo);
+        }
+
+        return $this->postNew([
+            'entry_date' => $date, 'event' => 'shipping_bill',
+            'source_type' => self::SOURCE_FREIGHT_BILL, 'source_id' => $bill->id,
+            'description' => $this->stored('Freight bill of :container from :company', ['container' => $container, 'company' => $bill->agent?->name]),
+        ], $lines, $by);
     }
 
     /** Every line of the order has received cartons ≥ its ordered cartons. */
