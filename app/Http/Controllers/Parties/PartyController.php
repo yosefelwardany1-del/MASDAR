@@ -396,6 +396,8 @@ abstract class PartyController extends Controller
         if ($writes(PartyKind::Supplier)) {
             $rules += [
                 'factory_address' => ['nullable', 'string', 'max:2000'],
+                'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90', 'decimal:0,6'],
+                'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180', 'decimal:0,6'],
                 'products_note' => ['nullable', 'string', 'max:2000'],
                 'is_certificate_agent' => ['boolean'],
                 'is_designer' => ['boolean'],

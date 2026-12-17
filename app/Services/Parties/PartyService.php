@@ -30,6 +30,8 @@ class PartyService
         'bank_details', 'notes', 'active', 'tracking_url_template',
         // S7 (spec §5.10): the language notices are written in; a supplier who is a certificate agent or a designer.
         'language', 'is_certificate_agent', 'is_designer',
+        // S7 2.9: where a factory is, to suggest the orders of factories nearby for an FOB container.
+        'latitude', 'longitude',
     ];
 
     public const CONTACT_FIELDS = ['name', 'role', 'phone', 'whatsapp', 'wechat', 'email', 'is_primary', 'notes'];

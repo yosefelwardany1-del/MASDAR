@@ -3212,5 +3212,18 @@
     "What is asked": "المطلوب",
     "What the agents quote on; their prices are recorded on the next page.": "ما يسعّر عليه الوكلاء؛ تُسجَّل أسعارهم في الصفحة التالية.",
     "When a client's goods are nearly ready, ask the shipping agents for their prices here.": "عندما تقترب بضاعة العميل من الجاهزية، اطلب أسعار وكلاء الشحن من هنا.",
-    "{1} One agent asked: send the notice from the list below.|[2,*] :count agents asked: send the notices from the list below.": "{1} طُلب من وكيل واحد: أرسل الإشعار من القائمة أدناه.|[2,*] طُلب من :count وكلاء: أرسل الإشعارات من القائمة أدناه."
+    "{1} One agent asked: send the notice from the list below.|[2,*] :count agents asked: send the notices from the list below.": "{1} طُلب من وكيل واحد: أرسل الإشعار من القائمة أدناه.|[2,*] طُلب من :count وكلاء: أرسل الإشعارات من القائمة أدناه.",
+    ":km km": ":km كم",
+    "Book on this shipment": "احجز على هذه الشحنة",
+    "Distance": "المسافة",
+    "Does not fit": "لا تتسع",
+    "FOB orders nearby": "طلبات FOB القريبة",
+    "Latitude": "خط العرض",
+    "Longitude": "خط الطول",
+    "No FOB order nearby is waiting for a container.": "لا يوجد طلب FOB قريب ينتظر حاوية.",
+    "Open FOB orders not booked yet, of factories within :km km of where this container loads (or in the same city when a place has no map position). Left in the container: :cbm CBM, :kg KG.": "طلبات FOB مفتوحة لم تُحجز بعد، لمصانع في حدود :km كم من مكان تحميل هذه الحاوية (أو في المدينة نفسها إن لم يكن للمكان موقع على الخريطة). المتبقي في الحاوية: :cbm م³، :kg كجم.",
+    "Ready": "الجاهزية",
+    "Same city": "المدينة نفسها",
+    "Suggest the FOB orders of factories within this many km": "اقترح طلبات FOB للمصانع في حدود هذا العدد من الكيلومترات",
+    "Where the factory is (from a map), to suggest the orders of factories nearby when a container loads there.": "موقع المصنع (من الخريطة)، لاقتراح طلبات المصانع القريبة عند تحميل حاوية هناك."
 }

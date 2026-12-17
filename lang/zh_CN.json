@@ -3212,5 +3212,18 @@
     "What is asked": "询价内容",
     "What the agents quote on; their prices are recorded on the next page.": "代理据此报价；其价格在下一页记录。",
     "When a client's goods are nearly ready, ask the shipping agents for their prices here.": "客户货物快备妥时，请在此向货运代理询价。",
-    "{1} One agent asked: send the notice from the list below.|[2,*] :count agents asked: send the notices from the list below.": "{1} 已向一位代理询价：请从下方列表发送通知。|[2,*] 已向 :count 位代理询价：请从下方列表发送通知。"
+    "{1} One agent asked: send the notice from the list below.|[2,*] :count agents asked: send the notices from the list below.": "{1} 已向一位代理询价：请从下方列表发送通知。|[2,*] 已向 :count 位代理询价：请从下方列表发送通知。",
+    ":km km": ":km 公里",
+    "Book on this shipment": "订到此货运",
+    "Distance": "距离",
+    "Does not fit": "装不下",
+    "FOB orders nearby": "附近的FOB订单",
+    "Latitude": "纬度",
+    "Longitude": "经度",
+    "No FOB order nearby is waiting for a container.": "附近没有等待集装箱的FOB订单。",
+    "Open FOB orders not booked yet, of factories within :km km of where this container loads (or in the same city when a place has no map position). Left in the container: :cbm CBM, :kg KG.": "尚未订舱的未结FOB订单，其工厂距此集装箱装货地点 :km 公里以内（若地点无地图位置，则为同一城市）。集装箱剩余：:cbm 立方米，:kg 公斤。",
+    "Ready": "备货",
+    "Same city": "同城",
+    "Suggest the FOB orders of factories within this many km": "推荐此公里数范围内工厂的FOB订单",
+    "Where the factory is (from a map), to suggest the orders of factories nearby when a container loads there.": "工厂的位置（取自地图），用于在该处装柜时推荐附近工厂的订单。"
 }

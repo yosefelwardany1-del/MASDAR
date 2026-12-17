@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Shipping;
 
+use App\Models\BusinessSetting;
 use App\Models\FreightOffer;
 use App\Models\FreightQuote;
 use App\Models\FreightRequest;
@@ -194,7 +195,7 @@ class FreightRequestsTest extends TestCase
     {
         $request = $this->open();
         $sales = $this->userWithRole(Roles::SALES);
-        DB::table('business_settings')->update(['sales_own_clients_only' => true]);
+        BusinessSetting::current()->fill(['sales_own_clients_only' => true])->save();
 
         $this->actingAs($sales)->post(route('freight-requests.quotes.store', $request), ['agent_id' => $this->ningbo->id, 'sea_amount' => '1'])->assertForbidden();
         $this->actingAs($sales)->get(route('freight-requests.index'))->assertOk()->assertDontSee($request->number);

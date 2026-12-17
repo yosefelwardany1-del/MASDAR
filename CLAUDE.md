@@ -387,6 +387,10 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   agents' names), the client chooses from the latest round, and `book` opens the shipment through `ShipmentService`.
   `FreightQueries::clientGoods` is what of a client's ordered goods is still to ship and when it is all in;
   `containersNeeded` counts by the container_type list's `cbm` and `max_kg`.
+- **FOB orders nearby** (`Shipping\NearbyOrders`, read-only): a container's anchors are the factories of the FOB orders
+  (`load_from = factory`) booked on its shipment and the warehouses of the others; open FOB orders not booked on any
+  shipment, of factories within `fob_nearby_km` (parties.latitude/longitude, warehouse list meta) or in the same city,
+  are suggested with whether they fit what is left (capacity less the larger of the plan and what is loaded).
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

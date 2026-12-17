@@ -119,6 +119,10 @@
                         <label class="form-label" for="pc_warning_days">{{ __('Warn this many days before a SABER certificate (PC) expires') }}</label>
                         <input id="pc_warning_days" name="pc_warning_days" type="number" min="0" max="365" class="form-control app-num @error('pc_warning_days') is-invalid @enderror" value="{{ old('pc_warning_days', $setting->pc_warning_days) }}">@error('pc_warning_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="fob_nearby_km">{{ __('Suggest the FOB orders of factories within this many km') }}</label>
+                        <input id="fob_nearby_km" name="fob_nearby_km" type="number" min="1" max="2000" class="form-control app-num @error('fob_nearby_km') is-invalid @enderror" value="{{ old('fob_nearby_km', $setting->fob_nearby_km) }}">@error('fob_nearby_km')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
                 </div>
             </x-section>
 

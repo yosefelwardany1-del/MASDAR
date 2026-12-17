@@ -28,6 +28,7 @@ class ConfigurationController extends Controller
     private const META = [
         'container_type' => ['cbm' => 'Usable CBM', 'max_kg' => 'Maximum KG'],
         'port' => ['side' => 'Loading or discharge'],
+        'warehouse' => ['latitude' => 'Latitude', 'longitude' => 'Longitude'],
         'leave_type' => ['days_per_year' => 'Days a year (blank: not counted)', 'paid' => 'Paid'],
         'client_stage' => ['from_documents' => 'Follows the documents', 'closed' => 'Not chased'],
     ];
@@ -70,6 +71,7 @@ class ConfigurationController extends Controller
             'step_warning_days' => 'required|integer|min:0|max:90',
             // S7: warn this many days before a SABER certificate (PC) expires.
             'pc_warning_days' => 'sometimes|required|integer|min:0|max:365',
+            'fob_nearby_km' => 'sometimes|required|integer|min:1|max:2000',
             'eta_warning_days' => 'required|integer|min:0|max:90',
             // HR and payroll (spec §5.7); rates and bases stay empty until MASDAR gives them (Q-H3).
             'payroll_currency' => ['sometimes', 'required', Rule::in($currencies)],
@@ -201,6 +203,8 @@ class ConfigurationController extends Controller
         foreach (array_keys(self::META[$list] ?? []) as $key) {
             $rules["meta_{$key}"] = match ($key) {
                 'side' => 'nullable|in:loading,discharge',
+                'latitude' => 'nullable|required_with:meta_longitude|numeric|between:-90,90',
+                'longitude' => 'nullable|required_with:meta_latitude|numeric|between:-180,180',
                 'paid', 'from_documents', 'closed' => 'nullable|in:0,1',
                 default => 'nullable|numeric|min:0',
             };

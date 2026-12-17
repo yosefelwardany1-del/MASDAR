@@ -127,6 +127,17 @@
                 <textarea name="factory_address" id="f-factory_address" rows="2" class="form-control @error('factory_address') is-invalid @enderror">{{ old('factory_address', $party?->factory_address) }}</textarea>
                 @error('factory_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="f-latitude">{{ __('Latitude') }}</label>
+                <input name="latitude" id="f-latitude" inputmode="decimal" class="form-control app-num @error('latitude') is-invalid @enderror" value="{{ old('latitude', $party?->latitude !== null ? rtrim(rtrim((string) $party->latitude, '0'), '.') : null) }}">
+                @error('latitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="f-longitude">{{ __('Longitude') }}</label>
+                <input name="longitude" id="f-longitude" inputmode="decimal" class="form-control app-num @error('longitude') is-invalid @enderror" value="{{ old('longitude', $party?->longitude !== null ? rtrim(rtrim((string) $party->longitude, '0'), '.') : null) }}">
+                @error('longitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-6 d-flex align-items-end"><div class="form-text">{{ __('Where the factory is (from a map), to suggest the orders of factories nearby when a container loads there.') }}</div></div>
             <div class="col-md-6">
                 <label class="form-label" for="f-products_note">{{ __('What they make') }}</label>
                 <textarea name="products_note" id="f-products_note" rows="2" class="form-control @error('products_note') is-invalid @enderror">{{ old('products_note', $party?->products_note) }}</textarea>

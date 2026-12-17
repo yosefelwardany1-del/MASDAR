@@ -277,6 +277,56 @@
     </x-section>
 @endif
 
+{{-- S7 2.9: FOB orders of factories near where this container loads, that may fill it. --}}
+@if($nearby['anchors'] !== [])
+    @php $pn ??= fn ($v) => \App\Services\Shipping\Num::show($v); @endphp
+    <x-section :title="__('FOB orders nearby')" icon="geo-alt" flush class="mb-3" id="nearby"
+               :subtitle="__('Open FOB orders not booked yet, of factories within :km km of where this container loads (or in the same city when a place has no map position). Left in the container: :cbm CBM, :kg KG.', ['km' => $nearby['km'], 'cbm' => $nearby['left_cbm'] !== null ? $pn(round((float) $nearby['left_cbm'], 2)) : '—', 'kg' => $nearby['left_kg'] !== null ? $pn(round((float) $nearby['left_kg'], 0)) : '—'])">
+        @if($nearby['rows']->isEmpty())
+            <p class="p-3 mb-0 text-muted">{{ __('No FOB order nearby is waiting for a container.') }}</p>
+        @else
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr>
+                        <th scope="col">{{ __('Order contract') }}</th><th scope="col">{{ __('Client') }}</th>
+                        <th scope="col">{{ $seesSuppliers ? __('Factory') : __('City') }}</th><th scope="col" class="text-end">{{ __('Distance') }}</th>
+                        <th scope="col" class="text-end">{{ __('CBM') }}</th><th scope="col" class="text-end">{{ __('KG') }}</th>
+                        <th scope="col">{{ __('Ready') }}</th><th scope="col"><span class="visually-hidden">{{ __('Actions') }}</span></th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach($nearby['rows'] as $o)
+                        <tr>
+                            <td><a href="{{ route('supplier-orders.show', $o->id) }}" class="app-ltr fw-semibold">{{ $o->number }}</a></td>
+                            <td><bdi>{{ $o->clients }}</bdi></td>
+                            <td>@if($seesSuppliers)<bdi>{{ $o->supplier }}</bdi>@endif <span class="small text-muted" dir="auto">{{ $o->city }}</span></td>
+                            <td class="text-end app-num">{{ $o->distance_km !== null ? __(':km km', ['km' => $o->distance_km]) : __('Same city') }}</td>
+                            <td class="text-end app-num">{{ $pn(round((float) $o->cbm, 2)) }}</td>
+                            <td class="text-end app-num">{{ $pn(round((float) $o->kg, 0)) }}</td>
+                            <td>
+                                @if($o->all_received)<x-status tone="success">{{ __('Received') }}</x-status>
+                                @elseif($o->delivery_date)<span class="app-num small">{{ \Illuminate\Support\Carbon::parse($o->delivery_date)->format('Y-m-d') }}</span>
+                                @else<span class="text-muted">—</span>@endif
+                                @unless($o->fits)<x-status tone="danger">{{ __('Does not fit') }}</x-status>@endunless
+                            </td>
+                            <td class="text-end">
+                                @can('containers.edit')
+                                    <form method="POST" action="{{ route('shipments.orders.store', $shipment) }}">
+                                        @csrf
+                                        <input type="hidden" name="supplier_order_id" value="{{ $o->id }}">
+                                        <input type="hidden" name="container_id" value="{{ $container->id }}">
+                                        <button class="btn btn-sm btn-light"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('Book on this shipment') }}</button>
+                                    </form>
+                                @endcan
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-section>
+@endif
+
 {{-- What is inside, net of unloads, and the load form. --}}
 <x-section :title="__('Loaded in this container')" icon="boxes" flush class="mb-3"
            :subtitle="trans_choice('{0} Nothing loaded yet|{1} :count line|[2,*] :count lines', $contents->count(), ['count' => $contents->count()])">

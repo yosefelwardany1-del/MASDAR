@@ -18,6 +18,7 @@ use App\Services\Shipping\ContainerPermissionService;
 use App\Services\Shipping\ContainerPlanQueries;
 use App\Services\Shipping\ContainerPlanService;
 use App\Services\Shipping\LoadingGates;
+use App\Services\Shipping\NearbyOrders;
 use App\Services\Shipping\ShipmentService;
 use App\Services\Shipping\ShippingQueries;
 use App\Services\Workflow\GateResult;
@@ -101,6 +102,8 @@ class ContainerController extends Controller
             'permissions' => $container->permissions()->with(['client', 'giver'])->get(),
             'sharingClients' => $this->sharingClients($container),
             'expenses' => OperationExpense::query()->where('container_id', $container->id)->with(['supplierOrder', 'payment', 'creator'])->orderByDesc('id')->get(),
+            // S7 2.9: FOB orders of factories nearby that may fill the container.
+            'nearby' => app(NearbyOrders::class)->for($container, $clientIds),
             'expenseOrders' => SupplierOrder::query()->whereIn('id', DB::table('shipment_orders')->where('shipment_id', $container->shipment_id)->select('supplier_order_id'))->orderBy('number')->get(['id', 'number', 'currency']),
         ] + OperationExpenseController::formData($user, 'loading'));
     }
