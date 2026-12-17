@@ -1,0 +1,22 @@
+/* The gate before a step (spec §5.10, S7): what is missing, blocking or a warning, with a link
+   to where it is put right. Colours confirm the icon and the words, never alone. */
+.app-gate {
+    border: 1px solid var(--app-warning-line);
+    background: var(--app-warning-bg);
+    border-radius: var(--app-radius, .5rem);
+    padding: .625rem .75rem;
+    margin-block: .5rem;
+    font-size: .875rem;
+}
+.app-gate--blocked { border-color: var(--app-danger-line); background: var(--app-danger-bg); }
+.app-gate--clear { border-color: var(--app-success-line); background: var(--app-success-bg); }
+.app-gate__title { display: flex; gap: .4rem; align-items: center; font-weight: 600; }
+.app-gate--blocked .app-gate__title { color: var(--app-danger); }
+.app-gate--clear .app-gate__title { color: var(--app-success); }
+.app-gate:not(.app-gate--blocked):not(.app-gate--clear) .app-gate__title { color: var(--app-warning); }
+.app-gate__list { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.app-gate__item { display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+.app-gate__item--block > .bi { color: var(--app-danger); }
+.app-gate__item--warn > .bi { color: var(--app-warning); }
+.app-gate__fix { margin-inline-start: auto; white-space: nowrap; font-weight: 600; }
+.app-gate__go-on { margin-block-start: .5rem; }

@@ -2816,5 +2816,10 @@
     "Nothing confirmed in the same days of last month.": "لم يُؤكَّد شيء في الأيام نفسها من الشهر الماضي.",
     "Received from clients this month": "المستلم من العملاء هذا الشهر",
     "Since :date": "منذ :date",
-    "{0} Confirmed this month|{1} Confirmed this month: one PI|[2,*] Confirmed this month: :count PIs": "{0} المؤكد هذا الشهر|{1} المؤكد هذا الشهر: فاتورة مبدئية واحدة|[2,10] المؤكد هذا الشهر: :count فواتير مبدئية|[11,*] المؤكد هذا الشهر: :count فاتورة مبدئية"
+    "{0} Confirmed this month|{1} Confirmed this month: one PI|[2,*] Confirmed this month: :count PIs": "{0} المؤكد هذا الشهر|{1} المؤكد هذا الشهر: فاتورة مبدئية واحدة|[2,10] المؤكد هذا الشهر: :count فواتير مبدئية|[11,*] المؤكد هذا الشهر: :count فاتورة مبدئية",
+    "nothing is missing": "لا شيء ناقص",
+    "{1} one thing is missing|[2,*] :count things are missing": "{1} ينقص شيء واحد|[2,10] تنقص :count أشياء|[11,*] ينقص :count شيئاً",
+    "check before going on": "راجع قبل المتابعة",
+    "Put it right": "صحّح",
+    "I have read the warnings; go on anyway": "قرأت التنبيهات، وأريد المتابعة"
 }
