@@ -559,6 +559,10 @@
         @include('partials.attachments', ['attachable' => $pi, 'type' => 'proforma-invoices'])
     </div>
 </div>
+
+@if($timeline !== null)
+    <div class="mt-3">@include('partials.timeline', ['timeline' => $timeline])</div>
+@endif
 @endsection
 
 @if($lineForms)

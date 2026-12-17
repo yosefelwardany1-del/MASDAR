@@ -27,6 +27,7 @@ use App\Services\Shipping\NearbyOrders;
 use App\Services\Shipping\ShipmentService;
 use App\Services\Shipping\ShippedGates;
 use App\Services\Shipping\ShippingQueries;
+use App\Services\Timeline\Timeline;
 use App\Services\Workflow\GateResult;
 use App\Support\Access\Visibility;
 use App\Support\IO\ExcelDownload;
@@ -143,6 +144,7 @@ class ContainerController extends Controller
             // S7 2.11–2.12: the SC, what asking for it waits for, and what "On board" waits for.
             'needsSc' => $shipped->needsSc($container),
             'pcs' => $shipped->certificates($container),
+            'timeline' => app(Timeline::class)->forContainer($container, $user),
             'scs' => ShipmentCertificate::query()->where('container_id', $container->id)->with(['agent', 'creator', 'voider', 'attachments'])->orderByDesc('id')->get(),
             'scGate' => $shipped->scRequest($container),
             'boardGate' => $shipped->crossesBoard($container, 'on_board') ? $shipped->onBoard($container) : null,

@@ -380,3 +380,9 @@ details.app-fu-disclosure > summary::-webkit-details-marker { display: none; }
     .app-fu-journey .app-stepper__text { max-inline-size: 100%; padding-inline: 2px; }
     .app-fu-journey .app-stepper__label { font-size: var(--app-fs-xs); }
 }
+
+/* S7 section 4: an order's or a container's history, grouped by day. */
+.app-timeline__toggle { cursor: pointer; padding: var(--app-sp-2) var(--app-sp-4); font-size: .875rem; color: var(--app-primary); }
+.app-timeline[open] > .app-timeline__toggle { display: none; }
+.app-timeline__day { font-size: .8125rem; font-weight: 600; color: var(--app-muted); margin: 0; padding: var(--app-sp-3) var(--app-sp-4) 0; border-block-start: 1px solid var(--app-line); }
+.app-timeline__day:first-of-type { border-block-start: 0; }

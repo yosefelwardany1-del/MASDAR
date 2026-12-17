@@ -409,6 +409,10 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   stage from `CrmQueries::stagesOfPis`, cartons, ETA, paid, holds, tone done/action/progress) behind `orders.board`
   (`proforma_invoices.view`). `Support\IO\ExcelDownload::response` writes a board's filtered rows as .xlsx (`?export=xlsx` on
   the order board, the order contract board and the container board), only what the screen already shows that user.
+- **Timelines** (S7 section 4, read-only): `Timeline\Timeline::forPi($pi, $viewer)` (every revision of the PI number and what came
+  from it) and `forContainer($container, $viewer)` read entries from the tables that hold them, oldest first; shown by
+  `partials/timeline` (#history). Factories, costs and expenses only for `Visibility::canSeeSupplierPrices`; a salesperson
+  limited to own clients sees only their clients' loads and messages. A new kind of event adds its entry there.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

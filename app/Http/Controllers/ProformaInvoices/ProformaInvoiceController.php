@@ -19,6 +19,7 @@ use App\Services\ProformaInvoices\PiAmounts;
 use App\Services\ProformaInvoices\PiGates;
 use App\Services\ProformaInvoices\ProformaInvoiceService;
 use App\Services\SupplierOrders\SupplierOrderService;
+use App\Services\Timeline\Timeline;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -115,6 +116,8 @@ class ProformaInvoiceController extends Controller
                 && app(SupplierOrderService::class)->unassignedLines($pi)->isNotEmpty(),
             'lineForms' => $lineForms,
             // S5 1.10: the order's path, once the PI is out of draft and alive.
+            // S7 section 4: the order's file in time order, from its first draft (not for a draft).
+            'timeline' => $pi->status === 'draft' && $pi->revision === 1 ? null : app(Timeline::class)->forPi($pi, $user),
             'orderStatus' => $pi->is_current && in_array($pi->status, ['issued', 'accepted', 'confirmed'], true) ? app(OrderStatus::class)->for($pi, $user) : null,
             'products' => $lineForms ? Product::query()->where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit']) : collect(),
             'suppliers' => $lineForms && $seeSuppliers ? Party::query()->suppliers()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']) : collect(),

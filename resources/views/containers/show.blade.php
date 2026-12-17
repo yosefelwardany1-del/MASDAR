@@ -545,6 +545,8 @@
 <div id="files">
 @include('partials.attachments', ['attachable' => $container, 'type' => 'containers'])
 </div>
+
+<div class="mt-3">@include('partials.timeline', ['timeline' => $timeline])</div>
 <p class="app-fu-sub mt-2">{{ __('Attach the B/L, the packing list, the commercial invoice, the certificate of origin and loading photos here.') }}</p>
 @endsection
 
