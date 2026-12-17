@@ -8,6 +8,8 @@
 @php
     $link = fn (string $name, $param) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $param) : null;
     $num = fn ($v) => \App\Services\Shipping\Num::show($v);
+    // S7 section 6: once on board, loads change only for those who approve containers, with a reason.
+    $mayChangeLoads = ! $shipped || auth()->user()->can('containers.approve');
     $arrivedSort = app(\App\Services\Shipping\ShippingQueries::class)->arrivedSort();
     $number = $container->container_no ?: '#'.$container->id;
     $pageTitle = new HtmlString(e(__('Container')).' <span class="app-ltr">'.e($number).'</span>');
@@ -368,19 +370,22 @@
                     <td class="app-num text-end">{{ $num($line->kg) }}</td>
                     @can('containers.edit')
                         <td class="text-end">
+                            @if($mayChangeLoads)
                             <button type="button" class="btn btn-sm btn-light text-danger" data-bs-toggle="collapse" data-bs-target="#unload-{{ $line->supplier_order_line_id }}" aria-controls="unload-{{ $line->supplier_order_line_id }}" aria-expanded="false">
                                 <i class="bi bi-box-arrow-up" aria-hidden="true"></i>{{ __('Unload') }}
                             </button>
+                            @endif
                         </td>
                     @endcan
                 </tr>
-                @can('containers.edit')
+                @if($mayChangeLoads)
                     <tr class="app-fu-formrow collapse" id="unload-{{ $line->supplier_order_line_id }}">
                         <td colspan="8">
                             <form method="POST" action="{{ route('containers.unloads.store', $container) }}" class="app-fu-formrow__inner">
                                 @csrf
                                 <input type="hidden" name="supplier_order_line_id" value="{{ $line->supplier_order_line_id }}">
                                 <div class="app-fu-panel-title">{{ __('Take cartons out of this container') }}</div>
+                                @if($shipped)@include('containers._closed-reason', ['id' => 'unload-reason-'.$line->supplier_order_line_id, 'small' => true])@endif
                                 <div class="row g-2 align-items-end">
                                     <div class="col-6 col-md-3">
                                         <label class="form-label" for="u{{ $line->supplier_order_line_id }}-cartons">{{ __('Cartons') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
@@ -400,7 +405,7 @@
                             </form>
                         </td>
                     </tr>
-                @endcan
+                @endif
             @empty
                 <tr><td colspan="8" class="p-0"><x-empty icon="box-seam" :title="__('Nothing loaded yet.')" :text="$canEdit ? __('Load cartons below once the goods are received.') : null" /></td></tr>
             @endforelse
@@ -418,12 +423,16 @@
         </table>
     </div>
     @can('containers.edit')
+        @if(! $mayChangeLoads)
+            <div class="app-fu-foot"><p class="app-fu-sub mb-0"><i class="bi bi-lock" aria-hidden="true"></i> {{ __('This container is on board. Its loads change only with the permission to approve containers and a reason.') }}</p></div>
+        @else
         <form method="POST" action="{{ route('containers.loads.store', $container) }}" class="app-fu-foot">
             @csrf
             <div class="app-fu-foot__title"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>{{ __('Load cartons') }}</div>
             @if($loadable->isEmpty())
                 <p class="app-fu-sub mb-0">{{ __('Nothing to load: book an order on this shipment and receive its goods first.') }}</p>
             @else
+                @if($shipped)@include('containers._closed-reason', ['id' => 'load-change-reason'])@endif
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label" for="load-scan"><i class="bi bi-upc-scan" aria-hidden="true"></i> {{ __('Scan a carton') }}</label>
@@ -466,6 +475,7 @@
                 @endforeach
             @endif
         </form>
+        @endif
     @endcan
 </x-section>
 

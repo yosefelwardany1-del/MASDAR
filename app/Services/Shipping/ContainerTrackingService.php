@@ -11,6 +11,7 @@ use App\Models\Lookup;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\Workflow\ClosedRecords;
 use App\Support\Audit\AuditTrail;
 use App\Support\Database\Refusal;
 use Carbon\CarbonImmutable;
@@ -128,12 +129,15 @@ class ContainerTrackingService
      *
      * @return array{load: ContainerLoad, warnings: list<string>}
      */
-    public function load(Container $container, SupplierOrderLine $line, string $cartons, string $loadedOn, User $by): array
+    public function load(Container $container, SupplierOrderLine $line, string $cartons, string $loadedOn, User $by, ?string $reason = null): array
     {
         $cartons = trim($cartons);
         if (! Num::isPositive($cartons)) {
             throw ValidationException::withMessages(['cartons' => __('Enter the number of cartons to load, more than zero.')]);
         }
+        // S7 section 6: a container on board takes goods only with a permission and a reason.
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->containerShipped($container) ? $closed->assertMayChangeContainer($by, $reason) : null;
         $line->loadMissing('supplierOrder', 'piLine.proformaInvoice');
         $order = $line->supplierOrder;
         $shipment = $container->shipment;
@@ -158,7 +162,7 @@ class ContainerTrackingService
         }
 
         try {
-            $load = DB::transaction(function () use ($container, $line, $order, $shipment, $cartons, $loadedOn, $by, $exception) {
+            $load = $closed->withReason($reason, function () use ($container, $line, $order, $shipment, $cartons, $loadedOn, $by, $exception, $reason) {
                 $load = ContainerLoad::create([
                     'container_id' => $container->id,
                     'supplier_order_line_id' => $line->id,
@@ -169,7 +173,7 @@ class ContainerTrackingService
                 AuditTrail::record('loaded', $container, [], [
                     'load_id' => $load->id, 'supplier_order_line_id' => $line->id, 'supplier_order' => $order->number,
                     'cartons' => $cartons, 'loaded_on' => $loadedOn,
-                ]);
+                ] + ($reason !== null ? ['reason' => $reason] : []));
                 if ($exception !== null) {
                     AuditTrail::record('loading_exception', $container, [], [
                         'load_id' => $load->id, 'supplier_order_line_id' => $line->id, 'pi_number' => $exception['pi_number'],
@@ -208,15 +212,18 @@ class ContainerTrackingService
     }
 
     /** Takes $cartons of $line out of $container: a negative row, never an edit (I2). */
-    public function unload(Container $container, SupplierOrderLine $line, string $cartons, string $unloadedOn, User $by): ContainerLoad
+    public function unload(Container $container, SupplierOrderLine $line, string $cartons, string $unloadedOn, User $by, ?string $reason = null): ContainerLoad
     {
         $cartons = trim($cartons);
         if (! Num::isPositive($cartons)) {
             throw ValidationException::withMessages(['cartons' => __('Enter the number of cartons to unload, more than zero.')]);
         }
+        // S7 section 6: goods come out of a container on board only with a permission and a reason.
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->containerShipped($container) ? $closed->assertMayChangeContainer($by, $reason) : null;
 
         try {
-            return DB::transaction(function () use ($container, $line, $cartons, $unloadedOn, $by) {
+            return $closed->withReason($reason, function () use ($container, $line, $cartons, $unloadedOn, $by, $reason) {
                 $load = ContainerLoad::create([
                     'container_id' => $container->id,
                     'supplier_order_line_id' => $line->id,
@@ -227,7 +234,7 @@ class ContainerTrackingService
                 AuditTrail::record('unloaded', $container, [], [
                     'load_id' => $load->id, 'supplier_order_line_id' => $line->id,
                     'supplier_order' => $line->supplierOrder?->number, 'cartons' => $cartons, 'unloaded_on' => $unloadedOn,
-                ]);
+                ] + ($reason !== null ? ['reason' => $reason] : []));
                 // Goods taken out again: the order is no longer fully loaded.
                 $order = $line->supplierOrder;
                 if ($order && ! $this->queries->orderFullyLoaded($order)) {

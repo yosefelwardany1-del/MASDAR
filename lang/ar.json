@@ -3430,5 +3430,14 @@
     "Your day": "يومك",
     "{1} One item waits to be posted.|[2,*] :count items wait to be posted.": "{1} بند واحد ينتظر الترحيل.|{2} بندان ينتظران الترحيل.|[3,10] :count بنود تنتظر الترحيل.|[11,*] :count بندًا ينتظر الترحيل.",
     "{1} One message to a client or supplier waits to be sent.|[2,*] :count messages to clients and suppliers wait to be sent.": "{1} رسالة واحدة لعميل أو مورّد تنتظر الإرسال.|{2} رسالتان لعملاء وموردين تنتظران الإرسال.|[3,10] :count رسائل لعملاء وموردين تنتظر الإرسال.|[11,*] :count رسالة لعملاء وموردين تنتظر الإرسال.",
-    "{1} One request is assigned to you.|[2,*] :count requests are assigned to you.": "{1} طلب واحد مُسند إليك.|{2} طلبان مُسندان إليك.|[3,10] :count طلبات مُسندة إليك.|[11,*] :count طلبًا مُسندًا إليك."
+    "{1} One request is assigned to you.|[2,*] :count requests are assigned to you.": "{1} طلب واحد مُسند إليك.|{2} طلبان مُسندان إليك.|[3,10] :count طلبات مُسندة إليك.|[11,*] :count طلبًا مُسندًا إليك.",
+    "Give the reason for changing a container that is on board.": "اذكر سبب تعديل حاوية على متن السفينة.",
+    "Give the reason for reopening this order contract.": "اذكر سبب إعادة فتح عقد الطلب هذا.",
+    "Reason for changing a container on board": "سبب تعديل حاوية على متن السفينة",
+    "This container is on board. Its loads change only with the permission to approve containers and a reason.": "هذه الحاوية على متن السفينة. لا تتغير حمولتها إلا بصلاحية اعتماد الحاويات وذكر السبب.",
+    "This container is on board. Its number, type, seal and client change only with the permission to approve containers and a reason, which the audit log keeps. Notes stay free.": "هذه الحاوية على متن السفينة. لا يتغير رقمها ونوعها وختمها وعميلها إلا بصلاحية اعتماد الحاويات وذكر السبب، ويحفظه سجل التدقيق. الملاحظات تبقى حرة.",
+    "This container is on board. Only someone who approves containers can change it.": "هذه الحاوية على متن السفينة. لا يعدّلها إلا من يملك صلاحية اعتماد الحاويات.",
+    "This record is closed: it changes only with the permission for it and a reason.": "هذا السجل مغلق: لا يتغير إلا بالصلاحية اللازمة وذكر السبب.",
+    "Why it opens again": "سبب إعادة فتحه",
+    "Needed when the number, type, seal or client changes.": "مطلوب عند تغيير الرقم أو النوع أو الختم أو العميل."
 }

@@ -329,7 +329,7 @@ class SupplierOrderController extends Controller
     public function reopen(Request $request, SupplierOrder $supplierOrder)
     {
         abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:2000']], ['reason.required' => __('Give the reason for reopening this order contract.')]);
         $this->orders->reopen($supplierOrder, $request->user(), $data['reason'] ?? null);
 
         return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract reopened.'));

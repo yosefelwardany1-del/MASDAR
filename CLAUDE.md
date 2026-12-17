@@ -418,6 +418,10 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   `BusinessSetting::stuck_days`, containers past their ETA, PCs expired or missing on open orders, office expenses whose payment has
   no proof, and supplier balances where the documents and the books differ. The home page's "Your day" and the morning summary
   count `NoticeQueries::openCount`, `PostingQueue::waitingCount` and open `service_requests` assigned to the reader.
+- **Closed records** (S7 section 6, `Workflow\ClosedRecords`): a container on board (`container_is_shipped`) changes its
+  number, type, seal, client or loads only for `containers.approve` with a reason; reopening a completed or cancelled order
+  contract needs a reason. The writer checks the permission, then `withReason()` sets `masdar.change_reason` for the
+  transaction; triggers refuse the change without it, and the reason goes in the audit. A new closed record follows the same path.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

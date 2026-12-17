@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Numbering\NumberingService;
+use App\Services\Workflow\ClosedRecords;
 use App\Support\Access\Visibility;
 use App\Support\Audit\AuditTrail;
 use App\Support\Text;
@@ -362,7 +363,11 @@ class SupplierOrderService
      */
     public function reopen(SupplierOrder $order, User $by, ?string $reason = null): SupplierOrder
     {
-        return DB::transaction(function () use ($order, $reason) {
+        // S7 section 6: a closed order contract opens again only with a reason (held by PostgreSQL too).
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->assertReason($reason, __('Give the reason for reopening this order contract.'), 'reason');
+
+        return $closed->withReason($reason, function () use ($order, $reason) {
             $order = $this->moveStatus($order, ['completed', 'cancelled'], 'open', 'reopened', $reason);
             try {
                 $taken = SupplierOrderLine::query()->where('supplier_order_id', $order->id)->whereNotNull('released_at')->update(['released_at' => null]);

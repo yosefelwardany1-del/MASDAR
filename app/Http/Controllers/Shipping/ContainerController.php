@@ -28,6 +28,7 @@ use App\Services\Shipping\ShipmentService;
 use App\Services\Shipping\ShippedGates;
 use App\Services\Shipping\ShippingQueries;
 use App\Services\Timeline\Timeline;
+use App\Services\Workflow\ClosedRecords;
 use App\Services\Workflow\GateResult;
 use App\Support\Access\Visibility;
 use App\Support\IO\ExcelDownload;
@@ -119,6 +120,7 @@ class ContainerController extends Controller
 
         return view('containers.show', [
             'container' => $container,
+            'shipped' => app(ClosedRecords::class)->containerShipped($container),
             'shipment' => $container->shipment,
             'row' => $row,
             'eta' => $this->queries->etaFlag($container->shipment->eta?->toDateString(), $row->status_sort),
@@ -249,6 +251,7 @@ class ContainerController extends Controller
         return view('containers.edit', [
             'container' => $container->load('shipment'),
             'typeOptions' => $this->typeOptions($container),
+            'shipped' => app(ClosedRecords::class)->containerShipped($container),
             'clientChoices' => self::clientChoices(request()->user(), $container),
         ]);
     }
@@ -447,6 +450,8 @@ class ContainerController extends Controller
             'container_type' => ['nullable', Rule::in(array_map('strval', array_keys($this->typeOptions($container))))],
             'seal_no' => 'nullable|string|max:40',
             'notes' => 'nullable|string|max:5000',
+            // S7 section 6: the reason for changing a container that is on board.
+            'change_reason' => 'nullable|string|max:2000',
             'client_id' => ['nullable', 'integer', Rule::exists('parties', 'id')->where('is_client', true)],
         ];
     }

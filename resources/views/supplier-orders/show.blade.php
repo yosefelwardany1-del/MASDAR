@@ -276,11 +276,12 @@
                     @else
                         <form method="POST" action="{{ route('supplier-orders.reopen', $order) }}" class="w-100">
                             @csrf
-                            <label class="form-label" for="reopen-reason">{{ __('Reason (optional)') }}</label>
+                            <label class="form-label" for="reopen-reason">{{ __('Reason') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
                             <div class="app-fu-inlineform">
-                                <input id="reopen-reason" name="reason" class="form-control form-control-sm" placeholder="{{ __('Reason (optional)') }}">
+                                <input id="reopen-reason" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" required placeholder="{{ __('Why it opens again') }}" @error('reason') aria-describedby="reopen-reason-error" @enderror>
                                 <button class="btn btn-sm btn-light"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{{ __('Reopen') }}</button>
                             </div>
+                            @error('reason')<div class="invalid-feedback d-block" id="reopen-reason-error">{{ $message }}</div>@enderror
                         </form>
                     @endif
                 </div>

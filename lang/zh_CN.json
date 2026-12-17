@@ -3430,5 +3430,14 @@
     "Your day": "你的今天",
     "{1} One item waits to be posted.|[2,*] :count items wait to be posted.": "{1} 有一项待过账。|[2,*] 有 :count 项待过账。",
     "{1} One message to a client or supplier waits to be sent.|[2,*] :count messages to clients and suppliers wait to be sent.": "{1} 有一条发给客户或供应商的消息待发送。|[2,*] 有 :count 条发给客户和供应商的消息待发送。",
-    "{1} One request is assigned to you.|[2,*] :count requests are assigned to you.": "{1} 有一项请求分配给你。|[2,*] 有 :count 项请求分配给你。"
+    "{1} One request is assigned to you.|[2,*] :count requests are assigned to you.": "{1} 有一项请求分配给你。|[2,*] 有 :count 项请求分配给你。",
+    "Give the reason for changing a container that is on board.": "请填写修改已装船集装箱的原因。",
+    "Give the reason for reopening this order contract.": "请填写重新打开此订单合同的原因。",
+    "Reason for changing a container on board": "修改已装船集装箱的原因",
+    "This container is on board. Its loads change only with the permission to approve containers and a reason.": "此集装箱已装船。只有具备集装箱审批权限并填写原因，才能更改其装载。",
+    "This container is on board. Its number, type, seal and client change only with the permission to approve containers and a reason, which the audit log keeps. Notes stay free.": "此集装箱已装船。只有具备集装箱审批权限并填写原因，才能更改其箱号、箱型、封条和客户，原因会记入审计日志。备注可随时修改。",
+    "This container is on board. Only someone who approves containers can change it.": "此集装箱已装船。只有具备集装箱审批权限的人才能修改。",
+    "This record is closed: it changes only with the permission for it and a reason.": "此记录已关闭：只有具备相应权限并填写原因才能更改。",
+    "Why it opens again": "重新打开的原因",
+    "Needed when the number, type, seal or client changes.": "更改箱号、箱型、封条或客户时必须填写。"
 }

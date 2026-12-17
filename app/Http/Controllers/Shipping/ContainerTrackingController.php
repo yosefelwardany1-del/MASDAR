@@ -41,9 +41,10 @@ class ContainerTrackingController extends Controller
             'supplier_order_line_id' => 'required|integer|exists:supplier_order_lines,id',
             'cartons' => 'required|numeric|gt:0|max:99999999',
             'loaded_on' => 'required|date',
+            'change_reason' => 'nullable|string|max:2000',
         ]);
         $line = SupplierOrderLine::findOrFail($data['supplier_order_line_id']);
-        $result = $this->tracking->load($container, $line, (string) $data['cartons'], $data['loaded_on'], $request->user());
+        $result = $this->tracking->load($container, $line, (string) $data['cartons'], $data['loaded_on'], $request->user(), $data['change_reason'] ?? null);
 
         $redirect = redirect()->route('containers.show', $container)->with('success', __('Cartons loaded.'));
 
@@ -56,9 +57,10 @@ class ContainerTrackingController extends Controller
             'supplier_order_line_id' => 'required|integer|exists:supplier_order_lines,id',
             'cartons' => 'required|numeric|gt:0|max:99999999',
             'unloaded_on' => 'required|date',
+            'change_reason' => 'nullable|string|max:2000',
         ]);
         $line = SupplierOrderLine::findOrFail($data['supplier_order_line_id']);
-        $this->tracking->unload($container, $line, (string) $data['cartons'], $data['unloaded_on'], $request->user());
+        $this->tracking->unload($container, $line, (string) $data['cartons'], $data['unloaded_on'], $request->user(), $data['change_reason'] ?? null);
 
         return redirect()->route('containers.show', $container)->with('success', __('Cartons unloaded.'));
     }

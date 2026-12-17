@@ -9,6 +9,7 @@ use App\Models\SupplierOrder;
 use App\Models\User;
 use App\Services\Numbering\NumberingService;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\Workflow\ClosedRecords;
 use App\Support\Audit\AuditTrail;
 use App\Support\ContainerNumber;
 use Illuminate\Database\QueryException;
@@ -78,12 +79,21 @@ class ShipmentService
             throw ValidationException::withMessages(['client_id' => __('The container has goods in it: its client stays.')]);
         }
 
-        return DB::transaction(function () use ($container, $values) {
+        // S7 section 6: once on board, its number, type, seal and client change only with a permission and a reason.
+        $closed = app(ClosedRecords::class);
+        $reason = null;
+        $locked = array_diff(self::CONTAINER_FIELDS, ['notes']);
+        $changing = array_filter($locked, fn ($f) => array_key_exists($f, $values) && (string) $values[$f] !== (string) $container->{$f});
+        if ($changing !== [] && $closed->containerShipped($container)) {
+            $reason = $closed->assertMayChangeContainer($by, $data[ClosedRecords::FIELD] ?? null);
+        }
+
+        return $closed->withReason($reason, function () use ($container, $values, $reason) {
             $old = $this->snapshot($container, self::CONTAINER_FIELDS);
             $container->update($values);
             [$before, $after] = $this->changes($old, $this->snapshot($container->refresh(), self::CONTAINER_FIELDS));
             if ($after !== []) {
-                AuditTrail::record('updated', $container, $before, $after);
+                AuditTrail::record('updated', $container, $before, $after + ($reason !== null ? ['reason' => $reason] : []));
             }
 
             return $container;

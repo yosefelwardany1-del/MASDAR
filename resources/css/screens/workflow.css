@@ -24,3 +24,5 @@
 /* S7 section 6: the exceptions report — a part with nothing in it is one quiet line. */
 .app-exceptions__clear { display: flex; gap: .45rem; align-items: center; margin: 0; padding: .85rem 1rem; color: var(--app-muted); font-size: .875rem; }
 .app-exceptions__clear > .bi { color: var(--app-success); }
+.app-closed-reason { margin-block: .75rem; }
+.app-closed-reason .form-label > .bi { color: var(--app-warning); }
