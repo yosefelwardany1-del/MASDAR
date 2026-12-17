@@ -15,7 +15,7 @@ class Attachment extends Model
 {
     protected $fillable = [
         'attachable_type', 'attachable_id', 'uploaded_by',
-        'file_name', 'disk', 'path', 'size', 'mime', 'title',
+        'file_name', 'disk', 'path', 'size', 'mime', 'title', 'kind',
     ];
 
     protected $casts = ['size' => 'integer'];

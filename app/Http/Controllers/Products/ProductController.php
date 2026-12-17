@@ -7,6 +7,7 @@ use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Product;
+use App\Services\Compliance\CertificateQueries;
 use App\Services\Media\ImageStore;
 use App\Services\Products\ProductService;
 use App\Support\Access\Visibility;
@@ -74,11 +75,22 @@ class ProductController extends Controller
     {
         $canSeeSupplier = Visibility::canSeeSupplierPrices($request->user());
 
+        // S7 (spec §5.10): the item's certificates, newest first, each with where it stands; the
+        // factory a certificate is for is a supplier identity, named only to who may see suppliers.
+        $certificates = $product->certificates()->with($canSeeSupplier ? ['supplier', 'attachments', 'creator'] : ['attachments', 'creator'])->get();
+        $queries = app(CertificateQueries::class);
+        $current = $certificates->whereNull('voided_at')->groupBy(fn ($c) => (string) $c->supplier_id)
+            ->map(fn ($group) => $group->first()->id)->values()->all();
+
         return view('products.show', [
-            'product' => $canSeeSupplier ? $product->load('supplier') : $product,
+            'product' => $canSeeSupplier ? $product->load(['supplier', 'attachments']) : $product->load('attachments'),
             'canSeeSupplier' => $canSeeSupplier,
             'units' => $this->lookupNames('unit'),
             'currencies' => $this->lookupNames('currency'),
+            'certificates' => $certificates,
+            'currentIds' => $current,
+            'certificateState' => fn ($c) => $c->voided_at ? 'voided' : (! in_array($c->id, $current, true) ? 'replaced' : $queries->stateFor($product->id, $c->supplier_id)['state']),
+            'suppliers' => $canSeeSupplier ? $this->suppliers($product->supplier_id) : collect(),
         ]);
     }
 
@@ -179,6 +191,12 @@ class ProductController extends Controller
             'hs_code' => ['nullable', 'string', 'max:30', 'regex:/^(?=(?:\D*\d){4,10}\D*$)\d+(\.\d+)*$/'],
             'photo' => array_map(fn ($rule) => $rule === 'required' ? 'nullable' : $rule, ImageStore::rules()),
             'active' => ['boolean'],
+            // S7 (spec §5.10): what the item needs.
+            'needs_pc' => ['boolean'],
+            'sample_before' => ['boolean'],
+            'sample_after' => ['boolean'],
+            'needs_design' => ['boolean'],
+            'needs_marks' => ['boolean'],
         ];
         if ($canSeeSupplier) {
             $rules += [
@@ -191,6 +209,9 @@ class ProductController extends Controller
         $data = $request->validate($rules, ['hs_code.regex' => __('An HS code is 4 to 10 digits; dots may group them, e.g. 6912.00.')]);
         unset($data['photo']);
         $data['active'] = $request->boolean('active');
+        foreach (array_keys(Product::REQUIREMENTS) as $field) {
+            $data[$field] = $request->boolean($field);
+        }
         foreach ($data as $key => $value) {
             if ($value === '') {
                 $data[$key] = null;

@@ -2,9 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Party;
+use App\Models\ProductCertificate;
 use App\Models\User;
 use App\Security\Roles;
+use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
+use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
 use App\Support\Text;
 use Illuminate\Console\Command;
@@ -19,11 +23,22 @@ class SendDailyAlerts extends Command
 {
     protected $signature = 'masdar:daily-alerts';
 
-    protected $description = 'Send each user a summary of late order steps, arriving containers, tasks due, employee documents to renew and leave to decide';
+    protected $description = 'Send each user a summary of late order steps, arriving containers, tasks due, employee documents to renew, product certificates expiring and leave to decide';
 
-    public function handle(AttentionQueries $attention, NotificationService $notifications): int
+    public function handle(AttentionQueries $attention, NotificationService $notifications, CertificateQueries $certificates, NoticeService $notices): int
     {
         $sent = 0;
+        // S7 (spec §5.10, 2.2): a SABER certificate expired or expiring tells the staff, and each
+        // client with the item on an open order is told a new certificate is needed (once each).
+        $expiringPcs = $certificates->expiring(1000);
+        foreach ($expiringPcs as $row) {
+            $certificate = ProductCertificate::query()->find($row->id);
+            foreach (Party::query()->whereIn('id', $row->client_ids)->get() as $client) {
+                $notices->notify($client, 'pc_expiring', Text::of('The SABER certificate (PC) of :item expires on :date. A new certificate is needed before the item ships.', [
+                    'item' => Text::plain($row->name), 'date' => $row->expires_on,
+                ]), $certificate, 'pc_expiring:'.$row->id.':'.$client->id);
+            }
+        }
         $managers = User::role(Roles::MANAGER)->where('status', 'active')->get();
 
         $documents = $attention->expiringDocuments(1000);
@@ -72,6 +87,14 @@ class SendDailyAlerts extends Command
                 }
                 if ($soon = $documents->where('days_left', '>=', 0)->count()) {
                     $lines[] = Text::choice('{1} One employee document expires soon.|[2,*] :count employee documents expire soon.', $soon, ['count' => $soon]);
+                }
+            }
+            if ($user->can('products.view') && $expiringPcs->isNotEmpty()) {
+                if ($expired = $expiringPcs->where('days_left', '<', 0)->count()) {
+                    $lines[] = Text::choice('{1} One product certificate (PC) has expired.|[2,*] :count product certificates (PC) have expired.', $expired, ['count' => $expired]);
+                }
+                if ($soon = $expiringPcs->where('days_left', '>=', 0)->count()) {
+                    $lines[] = Text::choice('{1} One product certificate (PC) expires soon.|[2,*] :count product certificates (PC) expire soon.', $soon, ['count' => $soon]);
                 }
             }
             if ($user->can('leave.approve') && ($leave = $pendingLeave->reject(fn ($r) => $r->employee?->user_id === $user->id)->count())) {

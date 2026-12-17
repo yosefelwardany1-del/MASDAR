@@ -21,6 +21,16 @@ return [
         'levels' => [],
         'signed_in' => true,
     ],
+    // S7 (spec §5.10, §5): what the system wrote to tell a client, supplier or agent, to send.
+    'notices' => [
+        'label' => 'Notices to send',
+        'route' => 'notices.index',
+        'group' => 'dashboard',
+        'icon' => 'bi-send',
+        'levels' => ['view', 'edit'],
+        'active' => ['notices.*'],
+        'signed_in' => false,
+    ],
     'analytics' => [
         'label' => 'Analysis',
         'route' => 'analytics.index',

@@ -88,6 +88,126 @@
                 </div>
             @endif
         </x-section>
+
+        {{-- S7 (spec §5.10, 2.2): what the item needs, its SABER certificates and its archive. --}}
+        <x-section :title="__('What the item needs')" icon="patch-check">
+            <div class="d-flex flex-wrap gap-2">
+                @php $needs = array_filter(\App\Models\Product::REQUIREMENTS, fn ($label, $field) => $product->{$field}, ARRAY_FILTER_USE_BOTH); @endphp
+                @forelse($needs as $field => $label)
+                    <x-status tone="info" icon="check2-square">{{ __($label) }}</x-status>
+                @empty
+                    <span class="text-muted small">{{ __('No certificate, sample, design or shipping marks needed.') }}</span>
+                @endforelse
+            </div>
+        </x-section>
+
+        <x-section :title="__('SABER product certificates (PC)')" icon="patch-check-fill" id="certificates" flush>
+            @php
+                $tones = ['valid' => ['done', 'Valid'], 'expiring' => ['due', 'Expiring soon'], 'expired' => ['late', 'Expired'], 'replaced' => ['skip', 'Replaced'], 'voided' => ['skip', 'Voided']];
+            @endphp
+            @if($certificates->isEmpty())
+                <p class="text-muted small p-3 mb-0">{{ $product->needs_pc ? __('This item needs a PC and none is recorded yet.') : __('No certificate recorded.') }}</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table app-table mb-0">
+                        <thead><tr>
+                            <th>{{ __('Number') }}</th>
+                            @if($canSeeSupplier)<th>{{ __('Factory') }}</th>@endif
+                            <th>{{ __('Issuer') }}</th><th>{{ __('Issued on') }}</th><th>{{ __('Expires') }}</th><th>{{ __('Status') }}</th><th></th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach($certificates as $certificate)
+                                @php [$tone, $word] = $tones[$certificateState($certificate)]; @endphp
+                                <tr>
+                                    <td class="app-num" dir="ltr">{{ $certificate->number }}</td>
+                                    @if($canSeeSupplier)<td>{{ $certificate->supplier?->name ?? __('Any factory') }}</td>@endif
+                                    <td>{{ $certificate->issuer ?: '—' }}</td>
+                                    <td class="app-num">{{ $certificate->issued_on?->toDateString() ?? '—' }}</td>
+                                    <td class="app-num">{{ $certificate->expires_on->toDateString() }}</td>
+                                    <td>
+                                        <x-status :tone="$tone">{{ __($word) }}</x-status>
+                                        @if($certificate->voided_at)<div class="small text-muted">{{ $certificate->void_reason }}</div>@endif
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        @foreach($certificate->attachments as $scan)
+                                            <a href="{{ route('attachments.download', $scan) }}" class="btn btn-sm btn-light" title="{{ __('Open the scan') }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
+                                        @endforeach
+                                        @can('products.edit')
+                                            @if(! $certificate->voided_at)
+                                                <details class="d-inline-block" @if($errors->hasBag('void_'.$certificate->id)) open @endif>
+                                                    <summary class="btn btn-sm btn-light text-danger">{{ __('Void the certificate') }}</summary>
+                                                    <form method="POST" action="{{ route('products.certificates.void', $certificate) }}" class="mt-2 d-flex gap-2">
+                                                        @csrf
+                                                        <input type="text" name="reason" class="form-control form-control-sm @error('reason', 'void_'.$certificate->id) is-invalid @enderror" placeholder="{{ __('Why is it void?') }}" required maxlength="500">
+                                                        <button class="btn btn-sm btn-outline-danger">{{ __('Void the certificate') }}</button>
+                                                        @error('reason', 'void_'.$certificate->id)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                    </form>
+                                                </details>
+                                            @endif
+                                        @endcan
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+            @can('products.edit')
+                <details class="app-section__body border-top" @if($errors->hasBag('certificate')) open @endif>
+                    <summary class="fw-semibold">{{ __('Record a certificate') }}</summary>
+                    <form method="POST" action="{{ route('products.certificates.store', $product) }}" enctype="multipart/form-data" class="row g-2 mt-1">
+                        @csrf
+                        @php $e = $errors->getBag('certificate'); @endphp
+                        <div class="col-md-4">
+                            <label class="form-label" for="c-number">{{ __('Certificate number') }}</label>
+                            <input type="text" name="number" id="c-number" dir="ltr" class="form-control @if($e->has('number')) is-invalid @endif" value="{{ old('number') }}" required maxlength="100">
+                            @if($e->has('number'))<div class="invalid-feedback">{{ $e->first('number') }}</div>@endif
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="c-issuer">{{ __('Issued by') }}</label>
+                            <input type="text" name="issuer" id="c-issuer" class="form-control @if($e->has('issuer')) is-invalid @endif" value="{{ old('issuer') }}" maxlength="255">
+                            @if($e->has('issuer'))<div class="invalid-feedback">{{ $e->first('issuer') }}</div>@endif
+                        </div>
+                        @if($canSeeSupplier)
+                            <div class="col-md-4">
+                                <label class="form-label" for="c-supplier">{{ __('Factory') }}</label>
+                                <select name="supplier_id" id="c-supplier" class="form-select @if($e->has('supplier_id')) is-invalid @endif">
+                                    <option value="">{{ __('Any factory') }}</option>
+                                    @foreach($suppliers as $supplier)
+                                        <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', $product->supplier_id) === (string) $supplier->id)>{{ $supplier->name }} · {{ $supplier->code }}</option>
+                                    @endforeach
+                                </select>
+                                @if($e->has('supplier_id'))<div class="invalid-feedback">{{ $e->first('supplier_id') }}</div>@endif
+                            </div>
+                        @endif
+                        <div class="col-md-3">
+                            <label class="form-label" for="c-issued">{{ __('Issued on') }}</label>
+                            <input type="date" name="issued_on" id="c-issued" class="form-control @if($e->has('issued_on')) is-invalid @endif" value="{{ old('issued_on') }}">
+                            @if($e->has('issued_on'))<div class="invalid-feedback">{{ $e->first('issued_on') }}</div>@endif
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="c-expires">{{ __('Expires on') }}</label>
+                            <input type="date" name="expires_on" id="c-expires" class="form-control @if($e->has('expires_on')) is-invalid @endif" value="{{ old('expires_on') }}" required>
+                            @if($e->has('expires_on'))<div class="invalid-feedback">{{ $e->first('expires_on') }}</div>@endif
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="c-scan">{{ __('Scan of the certificate') }}</label>
+                            <input type="file" name="scan" id="c-scan" accept=".pdf,.jpg,.jpeg,.png,.webp" class="form-control @if($e->has('scan')) is-invalid @endif">
+                            @if($e->has('scan'))<div class="invalid-feedback">{{ $e->first('scan') }}</div>@endif
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="c-note">{{ __('Note') }}</label>
+                            <input type="text" name="note" id="c-note" class="form-control" value="{{ old('note') }}" maxlength="2000">
+                        </div>
+                        <div class="col-12"><button class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('Record the certificate') }}</button></div>
+                    </form>
+                </details>
+            @endcan
+        </x-section>
+
+        <div id="archive">
+            @include('partials.attachments', ['attachable' => $product, 'type' => 'products'])
+        </div>
     </div>
 </div>
 @endsection

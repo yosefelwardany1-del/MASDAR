@@ -170,6 +170,33 @@
             </div>
         @endcan
 
+        @if($certificates->isNotEmpty())
+            {{-- S7 (spec §5.10): SABER product certificates expired or expiring. --}}
+            <div class="col-xl-6">
+                <section class="app-card h-100" aria-labelledby="pc-head">
+                    <div class="app-card__head border-bottom" id="pc-head">
+                        <i class="bi bi-patch-exclamation" aria-hidden="true"></i>{{ __('Product certificates (PC) expiring') }}
+                    </div>
+                    <ul class="app-list">
+                        @foreach($certificates as $pc)
+                            @php $expired = $pc->days_left < 0; @endphp
+                            <li class="app-list__row">
+                                <div class="app-list__main">
+                                    <a href="{{ route('products.show', $pc->product_id) }}#certificates" class="app-list__title">{{ $pc->name }}</a>
+                                    <div class="app-list__sub"><span class="app-ltr">{{ $pc->code }} · {{ $pc->number }}</span>@if($pc->client_ids) · {{ trans_choice('{1} on one client\'s open order|[2,*] on :count clients\' open orders', count($pc->client_ids), ['count' => count($pc->client_ids)]) }}@endif</div>
+                                </div>
+                                <span class="app-pill {{ $expired ? 'app-pill--late' : 'app-pill--due' }}">
+                                    <i class="bi {{ $expired ? 'bi-exclamation-triangle' : 'bi-hourglass-split' }}" aria-hidden="true"></i>
+                                    {{ $expired ? __('Expired') : trans_choice('{0} Expires today|{1} Expires tomorrow|[2,*] Expires in :count days', $pc->days_left, ['count' => $pc->days_left]) }}
+                                    · <span class="app-num">{{ substr($pc->expires_on, 0, 10) }}</span>
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            </div>
+        @endif
+
         @can('employees.edit')
             <div class="col-xl-6">
                 <section class="app-card h-100" aria-labelledby="docs-head">

@@ -329,3 +329,25 @@ B01–B33 of MASDAR's test report, one commit each with its test; the decisions 
   within claimed, container events in order, own-payment approval, closed periods at entry, bank
   statements once, money account names per currency, sample events in order, whole cartons, one-
   account manual entries, counter accounts that fit.
+
+## S7: one process from request to arrival, with SABER (spec §5.10)
+
+Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, slice by slice.
+
+- **Gates** (`App\Services\Workflow\{GateResult,GateItem}`): before a record moves on, a gate lists
+  what is missing, each item a `Support\Text`, a link to where it is put right, and a block or a
+  warning. Screens show `<x-gate :result>` next to the button; the writer calls `->assert()` (warnings
+  pass once the form's "go on anyway" box, `warnings_seen`, is ticked). Hard rules are triggers too.
+- **Certificates:** `Compliance\CertificateService` (product_certificates: append-only, voided once
+  with a reason) and `CertificateQueries` (`current`, `stateFor` valid/expiring/expired/missing,
+  `expiring` with the clients on open orders). A PC is for an item from a factory; one recorded
+  without a factory stands for any. Products carry `Product::REQUIREMENTS` (needs_pc,
+  sample_before, sample_after, needs_design, needs_marks); their archive is their attachments.
+- **Attachments have a kind** when the parent names its kinds (`attachmentKinds()`): a gate asks for
+  a document of a kind (a design, shipping marks, a proof of payment).
+- **Notices** (`Notices\NoticeService`, party_notices; screen `notices`): what MASDAR tells a party is
+  written at the event as a `Text` in the party's language (`parties.language`, else clients
+  Arabic, suppliers and shipping agents Chinese), one per `dedupe_key`; a person opens it in
+  WhatsApp or email, sends it and marks it sent, or cancels it. Supplier notices only to those who
+  see suppliers; sales limited to their clients see theirs.
+

@@ -71,6 +71,8 @@ class BusinessSetting extends Model
         'counter_types_other_in' => 'income,liability,equity',
         'counter_types_other_out' => 'asset,liability,equity',
         'financial_year_start_month' => 1,
+        // S7 (spec §5.10): warn this many days before a product certificate (PC) expires.
+        'pc_warning_days' => 30,
     ];
 
     /** B29: the payment kinds that name the account the money is for, and the setting of each. */
@@ -99,6 +101,7 @@ class BusinessSetting extends Model
             'financial_year_start_month' => 'integer',
             'default_margin_percent' => 'decimal:2',
             'hr_document_warning_days' => 'integer',
+            'pc_warning_days' => 'integer',
             'crm_quiet_days' => 'integer',
             'quotation_valid_days' => 'integer',
             'payroll_days_per_month' => 'decimal:2',

@@ -17,7 +17,7 @@ class MenuStructureTest extends TestCase
     use RefreshDatabase, SeedsReference;
 
     private const SECTIONS = [
-        'dashboard' => ['home', 'analytics'],
+        'dashboard' => ['home', 'notices', 'analytics'],
         'operations' => ['sourcing', 'quotations', 'proforma_invoices', 'supplier_orders', 'goods_receipts', 'containers', 'service_invoices', 'claims'],
         'parties' => ['clients', 'suppliers', 'shipping_companies'],
         'accounting' => ['payments', 'bank_reconciliation', 'accounting', 'finance_reports', 'expense_claims', 'budgets', 'fixed_assets', 'profit'],

@@ -79,6 +79,22 @@
             </div>
         </fieldset>
 
+        {{-- S7 (spec §5.10, 2.2): what the item needs before it can be ordered, received and shipped. --}}
+        <fieldset class="app-docform__section">
+            <legend class="app-docform__legend"><i class="bi bi-patch-check" aria-hidden="true"></i>{{ __('What the item needs') }}</legend>
+            <div class="row g-2">
+                @foreach(\App\Models\Product::REQUIREMENTS as $field => $label)
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input type="hidden" name="{{ $field }}" value="0">
+                            <input class="form-check-input" type="checkbox" name="{{ $field }}" value="1" id="f-{{ $field }}" @checked(old($field, $product?->{$field}))>
+                            <label class="form-check-label" for="f-{{ $field }}">{{ __($label) }}</label>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </fieldset>
+
         <fieldset class="app-docform__section">
             <legend class="app-docform__legend"><i class="bi bi-tags" aria-hidden="true"></i>{{ __('Prices') }}</legend>
             <div class="row g-3">

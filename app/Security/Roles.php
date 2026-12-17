@@ -81,20 +81,22 @@ final class Roles
                 'clients' => 'edit', 'crm' => 'edit', 'products' => 'edit', 'quotations' => 'edit',
                 'proforma_invoices' => 'edit', 'supplier_orders' => 'view', 'containers' => 'view',
                 'payments' => 'view', 'claims' => 'edit', 'analytics' => 'view', 'samples' => 'edit', 'service_invoices' => 'edit',
+                'notices' => 'edit',
             ]),
             self::MERCHANDISER => $grants([
                 'clients' => 'view', 'suppliers' => 'edit', 'shipping_companies' => 'view', 'crm' => 'edit',
                 'products' => 'edit', 'quotations' => 'view', 'proforma_invoices' => 'view', 'supplier_orders' => 'edit',
                 'goods_receipts' => 'view', 'containers' => 'view', 'claims' => 'edit', 'sourcing' => 'edit', 'samples' => 'edit',
+                'notices' => 'edit',
             ]),
             self::WAREHOUSE_QC => $grants([
                 'suppliers' => 'view', 'products' => 'view', 'supplier_orders' => 'view',
-                'goods_receipts' => 'edit', 'containers' => 'edit', 'claims' => 'edit',
+                'goods_receipts' => 'edit', 'containers' => 'edit', 'claims' => 'edit', 'notices' => 'view',
             ]),
             self::LOGISTICS => $grants([
                 'clients' => 'view', 'shipping_companies' => 'edit', 'crm' => 'edit', 'products' => 'view',
                 'proforma_invoices' => 'view', 'supplier_orders' => 'view', 'goods_receipts' => 'view',
-                'containers' => 'edit',
+                'containers' => 'edit', 'notices' => 'edit',
             ]),
             self::ACCOUNTANT => $grants([
                 'clients' => 'view', 'suppliers' => 'view', 'shipping_companies' => 'view', 'products' => 'view',

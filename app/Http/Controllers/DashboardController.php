@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Security\Roles;
+use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
 use App\Services\Dashboard\PerformanceQueries;
 use App\Support\Access\Visibility;
@@ -32,6 +33,8 @@ class DashboardController extends Controller
             'pendingLeave' => $user->can('leave.approve') ? $attention->pendingLeave(10)->reject(fn ($r) => $r->employee?->user_id === $user->id)->values() : collect(),
             // S5 section 0: business performance, for those who see the analysis.
             'performance' => $user->can('analytics.view') ? app(PerformanceQueries::class)->for($user) : null,
+            // S7 (spec §5.10): SABER certificates expired or expiring, for those who see products.
+            'certificates' => $user->can('products.view') ? app(CertificateQueries::class)->expiring(10) : collect(),
             'seesOrders' => $seesOrders,
             'seesContainers' => $seesContainers,
         ]);

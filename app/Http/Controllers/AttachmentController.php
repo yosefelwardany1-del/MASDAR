@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Services\Attachments\AttachmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -33,13 +34,15 @@ class AttachmentController extends Controller
             'files' => ['required', 'array', "max:{$maxFiles}"],
             'files.*' => ['file', "max:{$maxKb}", "mimes:{$mimes}"],
             'title' => ['nullable', 'string', 'max:255'],
+            // S7 (spec §5.10): the kinds a parent names (shipping marks, a design, a proof).
+            'kind' => ['nullable', 'string', Rule::in(array_keys(method_exists($attachable, 'attachmentKinds') ? $attachable->attachmentKinds() : []))],
         ], [
             'files.*.mimes' => __('Only PDF, JPG, PNG, DOCX and XLSX files are allowed.'),
             'files.*.max' => __('Each file may not be larger than :size MB.', ['size' => round($maxKb / 1024, 1)]),
         ]);
 
         foreach ($request->file('files') as $file) {
-            $this->attachments->store($attachable, $file, $request->user()->id, $request->input('title'));
+            $this->attachments->store($attachable, $file, $request->user()->id, $request->input('title'), $request->input('kind') ?: null);
         }
 
         return back()->with('success', __('Attachments uploaded.'));
