@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Shipping\ContainerController;
 use App\Http\Controllers\Shipping\ContainerTrackingController;
+use App\Http\Controllers\Shipping\FreightRequestController;
 use App\Http\Controllers\Shipping\ShipmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,3 +43,21 @@ Route::post('containers/{container}/loads', [ContainerTrackingController::class,
     ->whereNumber('container')->middleware('can:containers.edit')->name('containers.loads.store');
 Route::post('containers/{container}/unloads', [ContainerTrackingController::class, 'storeUnload'])
     ->whereNumber('container')->middleware('can:containers.edit')->name('containers.unloads.store');
+
+// S7 2.8: freight prices asked of shipping agents, offered to the client, the client's choice booked.
+Route::middleware('can:containers.view')->group(function () {
+    Route::get('freight-requests', [FreightRequestController::class, 'index'])->name('freight-requests.index');
+    Route::get('freight-requests/{freightRequest}', [FreightRequestController::class, 'show'])->whereNumber('freightRequest')->name('freight-requests.show');
+});
+Route::middleware('can:containers.edit')->group(function () {
+    Route::get('freight-requests/create', [FreightRequestController::class, 'create'])->name('freight-requests.create');
+    Route::post('freight-requests', [FreightRequestController::class, 'store'])->name('freight-requests.store');
+    Route::put('freight-requests/{freightRequest}', [FreightRequestController::class, 'update'])->whereNumber('freightRequest')->name('freight-requests.update');
+    Route::post('freight-requests/{freightRequest}/ask', [FreightRequestController::class, 'ask'])->whereNumber('freightRequest')->name('freight-requests.ask');
+    Route::post('freight-requests/{freightRequest}/quotes', [FreightRequestController::class, 'storeQuote'])->whereNumber('freightRequest')->name('freight-requests.quotes.store');
+    Route::post('freight-quotes/{freightQuote}/withdraw', [FreightRequestController::class, 'withdrawQuote'])->whereNumber('freightQuote')->name('freight-quotes.withdraw');
+    Route::post('freight-requests/{freightRequest}/offer', [FreightRequestController::class, 'offer'])->whereNumber('freightRequest')->name('freight-requests.offer');
+    Route::post('freight-requests/{freightRequest}/confirm', [FreightRequestController::class, 'confirm'])->whereNumber('freightRequest')->name('freight-requests.confirm');
+    Route::post('freight-requests/{freightRequest}/book', [FreightRequestController::class, 'book'])->whereNumber('freightRequest')->name('freight-requests.book');
+    Route::post('freight-requests/{freightRequest}/cancel', [FreightRequestController::class, 'cancel'])->whereNumber('freightRequest')->name('freight-requests.cancel');
+});

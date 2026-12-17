@@ -59,6 +59,7 @@ class BusinessSetting extends Model
         'credit_note_prefix' => 'CN',
         'debit_note_prefix' => 'DN',
         'sourcing_prefix' => 'RFQ',
+        'freight_request_prefix' => 'FRQ',
         'expense_claim_prefix' => 'EXP',
         'asset_prefix' => 'FA',
         'sample_prefix' => 'SMP',

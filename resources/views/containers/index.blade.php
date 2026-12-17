@@ -24,6 +24,7 @@
     </x-slot:meta>
     <x-slot:actions>
         <a href="{{ route('shipments.index') }}" class="btn btn-light"><i class="bi bi-truck" aria-hidden="true"></i>{{ __('Shipments') }}</a>
+        <a href="{{ route('freight-requests.index') }}" class="btn btn-light"><i class="bi bi-currency-exchange" aria-hidden="true"></i>{{ __('Freight requests') }}</a>
         @can('containers.edit')
             <a href="{{ route('shipments.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('New shipment') }}</a>
         @endcan

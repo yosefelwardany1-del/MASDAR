@@ -381,6 +381,12 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   once its order contract has an attachment of kind `tax_invoice`. Both are triggers on `container_loads` too.
   `Shipping\ClientLoadNotices` tells the client what was loaded and what was not (one notice per client and day). Loading
   expenses are `operation_expenses` at stage `loading` with a `container_id`.
+- **Freight requests** (`Shipping\FreightService`, writer of freight_requests, freight_quotes, freight_offers;
+  `FreightQueries` read-only; screen `containers`): agents are asked by notice (`freight_request`), quotes are never
+  changed (withdrawn with a reason), offers go to the client in rounds (`freight_offers` notice, options without the
+  agents' names), the client chooses from the latest round, and `book` opens the shipment through `ShipmentService`.
+  `FreightQueries::clientGoods` is what of a client's ordered goods is still to ship and when it is all in;
+  `containersNeeded` counts by the container_type list's `cbm` and `max_kg`.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the
