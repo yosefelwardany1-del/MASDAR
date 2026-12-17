@@ -375,4 +375,9 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   accounting queue by `PostingService::postOperationExpense`, rule `operation_expense`, account 5203) or by
   the office (a payment of kind `expense` through `PaymentService::record`, with its proof; needs
   `payments.edit`). Never changed; voided with a reason once its payment or entry is reversed (trigger).
+- **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
+  debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
+  steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the
+  oldest first (`schedule`, `rows`). `PaymentService::payOrders` pays several orders in one transaction;
+  `Finance\SupplierPaymentNotices` tells the factory once the payments count (one notice per supplier and day).
 

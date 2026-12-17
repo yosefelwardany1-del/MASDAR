@@ -6,6 +6,7 @@ use App\Security\Roles;
 use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
 use App\Services\Dashboard\PerformanceQueries;
+use App\Services\SupplierOrders\SupplierDues;
 use App\Support\Access\Visibility;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -23,8 +24,14 @@ class DashboardController extends Controller
         $seesContainers = $user->can('containers.view');
         $onlyMine = $user->hasRole(Roles::MERCHANDISER) && ! $user->hasRole(Roles::MANAGER);
 
+        $counts = ($seesOrders || $seesContainers || $user->can('proforma_invoices.view')) ? $attention->counts() : null;
+        // S7 (spec §5.10 row 2.7): supplier payments due, for those who see suppliers' prices and payments.
+        if ($user->can('payments.view') && Visibility::canSeeSupplierPrices($user)) {
+            $counts = ($counts ?? []) + ['supplier_dues' => app(SupplierDues::class)->dueCount()];
+        }
+
         return view('dashboard', [
-            'counts' => ($seesOrders || $seesContainers || $user->can('proforma_invoices.view')) ? $attention->counts() : null,
+            'counts' => $counts,
             'steps' => $seesOrders ? $attention->steps($onlyMine ? $user->id : null, 15) : collect(),
             'containers' => $seesContainers ? $attention->containers(Visibility::ownClientsOnly($user) ? $user->id : null, 15) : collect(),
             'tasks' => $user->can('crm.view') ? $attention->tasks($user->id) : collect(),

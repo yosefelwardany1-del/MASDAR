@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\FxRateController;
 use App\Http\Controllers\Finance\MoneyAccountController;
 use App\Http\Controllers\Finance\PaymentController;
+use App\Http\Controllers\Finance\SupplierDuesController;
 use Illuminate\Support\Facades\Route;
 
 // Money (screen `payments`, spec §3.5 and §4): payments, money accounts and FX rates. Required
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('payments/transfer', [PaymentController::class, 'createTransfer'])->middleware('can:payments.edit')->name('payments.transfer.create');
 Route::post('payments/transfer', [PaymentController::class, 'storeTransfer'])->middleware('can:payments.edit')->name('payments.transfer.store');
+
+// S7 (spec §5.10 row 2.7): supplier payments due, paid several at once.
+Route::get('payments/due', [SupplierDuesController::class, 'index'])->middleware('can:payments.view')->name('payments.due');
+Route::post('payments/due', [SupplierDuesController::class, 'pay'])->middleware('can:payments.edit')->name('payments.due.pay');
 
 $pres('payments', PaymentController::class, 'payments', except: ['edit', 'update', 'destroy']);
 

@@ -21,6 +21,7 @@ use App\Services\Attachments\AttachmentService;
 use App\Services\Claims\NoteQueries;
 use App\Services\Numbering\NumberingService;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\SupplierOrders\SupplierDues;
 use App\Support\Audit\AuditTrail;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -64,8 +65,9 @@ class PaymentService
      * @param  array<string, mixed>  $data  kind, paid_on, money_account_id, amount, rate (optional), party_id,
      *                                      proforma_invoice_id, supplier_order_id, container_id, counter_account_id, reference, note
      * @param  list<UploadedFile>  $evidence  bank slips or screenshots
+     * @param  bool  $tellSupplier  false when the caller tells the supplier once for several payments
      */
-    public function record(array $data, User $by, array $evidence = []): Payment
+    public function record(array $data, User $by, array $evidence = [], bool $tellSupplier = true): Payment
     {
         $kind = (string) ($data['kind'] ?? '');
         if (! in_array($kind, PaymentQueries::RECORDABLE_KINDS, true)) {
@@ -78,7 +80,7 @@ class PaymentService
         $rate = $this->rate($account->currency, $paidOn, $data['rate'] ?? null, 'rate');
         $links = $this->links($kind, $data);
 
-        return DB::transaction(function () use ($kind, $paidOn, $account, $amount, $rate, $links, $data, $by, $evidence) {
+        return DB::transaction(function () use ($kind, $paidOn, $account, $amount, $rate, $links, $data, $by, $evidence, $tellSupplier) {
             $this->holdAccounts($account);
             $this->assertNotOverpaid($kind, $links, $account, $amount);
             if (! in_array($kind, Payment::KINDS_IN, true)) {
@@ -100,9 +102,95 @@ class PaymentService
             AuditTrail::record('created', $payment, [], $this->audited($payment));
             $this->storeEvidence($payment, $evidence, $by);
             $this->syncStepsForPayment($payment, $by);
+            if ($tellSupplier) {
+                $this->tellSupplier($payment, $by);
+            }
 
             return $payment;
         });
+    }
+
+    /**
+     * Pay several order contracts at once (S7, spec §5.10 row 2.7): one supplier payment per order
+     * from one money account, on one date, with one reference and proof, all or none. Each order
+     * is in the account's currency and is paid no more than it still owes. Each supplier is told
+     * once, when the payments count.
+     *
+     * @param  array<string, mixed>  $data  paid_on, money_account_id, reference, note, rate
+     * @param  array<int|string, string>  $amounts  supplier_order_id => amount
+     * @param  list<UploadedFile>  $evidence  attached to every payment
+     * @return list<Payment>
+     */
+    public function payOrders(array $data, array $amounts, User $by, array $evidence = []): array
+    {
+        $amounts = array_filter($amounts, fn ($a) => trim((string) $a) !== '');
+        if ($amounts === []) {
+            throw ValidationException::withMessages(['orders' => __('Choose the order contracts to pay, each with its amount.')]);
+        }
+        $account = $this->activeAccount($data['money_account_id'] ?? null, 'money_account_id');
+        $orders = SupplierOrder::query()->whereIn('id', array_map('intval', array_keys($amounts)))->get()->keyBy('id');
+        $errors = [];
+        foreach ($amounts as $id => $amount) {
+            $order = $orders->get((int) $id);
+            $field = 'amounts.'.(int) $id;
+            if (! $order || $order->status === 'cancelled') {
+                $errors[$field] = __('That order contract cannot be paid.');
+            } elseif ($order->currency !== $account->currency) {
+                $errors[$field] = __('Order contract :number is in :currency: pay it from an account in :currency.', ['number' => $order->number, 'currency' => $order->currency]);
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return DB::transaction(function () use ($data, $amounts, $orders, $by, $evidence) {
+            $paid = [];
+            foreach ($amounts as $id => $amount) {
+                $order = $orders->get((int) $id);
+                try {
+                    $paid[] = $this->record([
+                        'kind' => 'supplier_payment',
+                        'paid_on' => $data['paid_on'] ?? null,
+                        'money_account_id' => $data['money_account_id'] ?? null,
+                        'amount' => $amount,
+                        'rate' => $data['rate'] ?? null,
+                        'party_id' => $order->supplier_id,
+                        'supplier_order_id' => $order->id,
+                        'reference' => $data['reference'] ?? null,
+                        'note' => $data['note'] ?? null,
+                    ], $by, $evidence, tellSupplier: false);
+                } catch (ValidationException $e) {
+                    $messages = [];
+                    foreach ($e->errors() as $key => $list) {
+                        $target = in_array($key, ['amount', 'supplier_order_id', 'party_id'], true) ? 'amounts.'.$order->id : $key;
+                        $messages[$target] = $target === $key ? $list : array_map(fn ($m) => __('Order contract :number: :message', ['number' => $order->number, 'message' => $m]), $list);
+                    }
+                    throw ValidationException::withMessages($messages);
+                }
+            }
+            $told = [];
+            foreach ($paid as $payment) {
+                if (! isset($told[$payment->party_id])) {
+                    $told[$payment->party_id] = true;
+                    $this->tellSupplier($payment, $by);
+                }
+            }
+
+            return $paid;
+        });
+    }
+
+    /** A supplier payment that counts tells its supplier (one notice per supplier and day). */
+    private function tellSupplier(Payment $payment, User $by): void
+    {
+        if ($payment->kind !== 'supplier_payment' || $payment->reverses_payment_id !== null || $payment->party_id === null
+            || ! app(PaymentQueries::class)->isEffective($payment)) {
+            return;
+        }
+        $supplier = Party::query()->find($payment->party_id);
+        if ($supplier) {
+            app(SupplierPaymentNotices::class)->tell($supplier, CarbonImmutable::parse($payment->paid_on)->toDateString(), $by);
+        }
     }
 
     /**
@@ -207,6 +295,7 @@ class PaymentService
             ]);
             AuditTrail::record('approved', $payment, [], ['number' => $payment->number, 'approval_id' => $approval->id, 'note' => $approval->note]);
             $this->syncStepsForPayment($payment->fresh(), $by);
+            $this->tellSupplier($payment->fresh(), $by);
 
             return $approval;
         });
@@ -296,7 +385,7 @@ class PaymentService
 
     /**
      * Bring $order's payment steps in line with what is paid against what is due: the order's
-     * total less its issued debit notes (spec §5.8). $reopen lets a step that no longer holds
+     * total less its issued debit notes (spec §5.8), plus the expenses its supplier paid (S7). $reopen lets a step that no longer holds
      * go back (a reversal, a voided debit note); otherwise a step only moves forward.
      */
     public function syncOrderPaymentSteps(SupplierOrder $order, User $by, bool $reopen = false, string $note = '', ?int $paymentId = null, ?string $on = null): void
@@ -307,8 +396,7 @@ class PaymentService
         }
 
         $paid = app(PaymentQueries::class)->paidToSupplierOrder($order);
-        $total = (string) DB::table('supplier_order_lines')->where('supplier_order_id', $order->id)->sum('amount');
-        $due = bcsub($total, app(NoteQueries::class)->debitedForOrder($order->id, $order->currency), 4);
+        $due = app(SupplierDues::class)->owedFor($order);
         $steps = app(OrderStepService::class);
 
         $paidSome = bccomp($paid, '0', 4) > 0;
@@ -451,12 +539,13 @@ class PaymentService
 
                 return [bcsub($asked, $paid('proforma_invoice_id', $pi->id, $pi->pi_number), 4), $current->reference(), 'amount'];
             })(),
-            $kind === 'supplier_payment' && $links['supplier_order_id'] !== null => (function () use ($links, $account, $paid, $sum) {
+            $kind === 'supplier_payment' && $links['supplier_order_id'] !== null => (function () use ($links, $account, $paid) {
                 $order = SupplierOrder::query()->whereKey($links['supplier_order_id'])->lockForUpdate()->firstOrFail();
                 if ($order->currency !== $account->currency) {
                     return [null, null, null];
                 }
-                $asked = bcsub($sum('supplier_order_lines', 'supplier_order_id', $order->id), app(NoteQueries::class)->debitedForOrder($order->id, $order->currency), 4);
+                // Lines less debit notes, plus the expenses the supplier paid at receipt or loading (S7).
+                $asked = app(SupplierDues::class)->owedFor($order);
 
                 return [bcsub($asked, $paid('supplier_order_id', $order->id), 4), $order->number, 'amount'];
             })(),

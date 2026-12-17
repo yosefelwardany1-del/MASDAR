@@ -10,6 +10,8 @@ use App\Services\Compliance\CertificateQueries;
 use App\Services\Dashboard\AttentionQueries;
 use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
+use App\Services\SupplierOrders\SupplierDues;
+use App\Support\Access\Visibility;
 use App\Support\Text;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +80,11 @@ class SendDailyAlerts extends Command
                 if ($unpaid) {
                     $lines[] = Text::choice('{1} One PI is booked to ship but not paid in full.|[2,*] :count PIs are booked to ship but not paid in full.', $unpaid, ['count' => $unpaid]);
                 }
+            }
+
+            // S7 (spec §5.10 row 2.7): supplier payments due, for whoever pays suppliers.
+            if ($user->can('payments.edit') && Visibility::canSeeSupplierPrices($user) && ($dues ??= app(SupplierDues::class)->dueCount())) {
+                $lines[] = Text::choice('{1} One order contract has a supplier payment due.|[2,*] :count order contracts have supplier payments due.', $dues, ['count' => $dues]);
             }
 
             // HR (spec §5.7): documents to renew for those who keep the employee file; leave to decide.

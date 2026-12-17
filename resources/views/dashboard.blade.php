@@ -25,6 +25,7 @@
         ['late_steps', __('Late order steps'), 'supplier-orders.index', 'supplier_orders.view', 'bi-exclamation-triangle', 'alert'],
         ['containers_moving', __('Containers on the way'), 'containers.index', 'containers.view', 'bi-boxes', 'gold'],
         ['awaiting_approval', __('Payments awaiting approval'), 'payments.index', 'payments.approve', 'bi-hourglass-split', 'alert'],
+        ['supplier_dues', __('Supplier payments due'), 'payments.due', 'payments.view', 'bi-calendar2-check', 'alert'],
     ];
 @endphp
 
@@ -64,7 +65,7 @@
     @if($counts)
         <div class="row g-3 mb-4">
             @foreach($tiles as [$key, $label, $route, $permission, $icon, $tone])
-                @can($permission)
+                @if(array_key_exists($key, $counts) && $user->can($permission))
                     @php $alert = $tone === 'alert' && $counts[$key] > 0; @endphp
                     <div class="col-6 col-lg">
                         <a href="{{ $go($route) ?? '#' }}" class="app-card app-stat text-decoration-none h-100 {{ $alert ? 'app-stat--alert' : ($tone === 'gold' ? 'app-stat--gold' : '') }}">
@@ -76,7 +77,7 @@
                             <span class="app-stat__label">{{ $label }}</span>
                         </a>
                     </div>
-                @endcan
+                @endif
             @endforeach
         </div>
     @endif
