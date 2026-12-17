@@ -24,6 +24,7 @@ Sources this draft is built from:
 | S4 | Public Hong Kong company records (aggregator sites, not the official registry) | Legal form, incorporation date, registered office |
 | S5 | MASDAR's "AI ERP System Structure Suggestion" (PDF, received 2026-11-29) | The system's sections and their order: Dashboard; Operations; customers, suppliers and shipping agents; Accounting; Marketing & Development (§5.9) |
 | S6 | The meeting with MASDAR on 2026-11-23 (machine transcript, mostly unclear after the first minutes) | PI types (EXW, FOB, CIF); the order contract is the factory's; a PI is the factory quote plus MASDAR's margin and costs; finance waits for MASDAR's finance department. S5 came after it and wins where they differ (§5.9) |
+| S7 | MASDAR's "ERP requirements — SABER" (Word, version 3, received 2026-12-17): one process from the client's request to the container's arrival, with SABER certificates (PC, SC) inside it, gates before each step, notifications, controls and five workflow charts | The order-to-container process, its gates and exception paths, the certificates, the dashboards and the client and supplier notices (§5.10). It is MASDAR's latest and most detailed document: it settles the process; S5 still sets the menu |
 
 ## 1. Invariants
 
@@ -591,6 +592,45 @@ S5's "percentage model" next to the "sales model" reads as MASDAR working both a
 percentage and as a trader (Q-A2): it changes how a container is invoiced and posted, so it waits
 for Q-S3.
 
+### 5.10 One process from request to arrival, with SABER (S7)
+
+S7 asks for one process in which each stage feeds the next, and for SABER certificates inside it
+rather than as a separate stage: the product certificate (PC) for an item, and one shipment
+certificate (SC) per container that holds an item needing a PC. Its principles: data is entered
+once and inherited by the next record (item → PI → order contract → receipt → container → SC →
+container invoice); a record does not move on until its stage's conditions are met, and the
+person is shown a list of what is missing rather than a general error; each change of state
+sends its notices and tasks; each refusal has a correction path back to the right step; the
+system suggests and the person decides; everything is audited.
+
+**How it is built.** Each S7 gate is a named check in `App\Services\Workflow` that returns the
+list of what is missing, each item with a link to where it is fixed. The screen shows that list
+before the button; the writer refuses with the same list; the hard rules are also PostgreSQL
+triggers (house rules). A gate S7 allows to be a warning ("prevent sending, or a clear warning")
+is a switch on Lists & options. Notices to clients, suppliers, agents and designers are kept in
+one log in the reader's language and go out on WhatsApp or email where a channel is set; until
+then they wait in a "to send" list for a person to send.
+
+| S7 | Requirement | Where it is in the system | State |
+|---|---|---|---|
+| 2.1 | Requests from clients through easy channels; from a visit with the client; a link for the supplier to add items; prices asked from suppliers when none are recent | Factory quotes (requests and the factories' quotes); AI draft from a pasted message | Partly: the supplier link and sending to suppliers wait for Q-T8 |
+| 2.2 | Item data: unit, packing, CBM and weight per unit, warning past the container's volume; needs a PC (number, expiry, issuer, factory and supplier); sample before or after production; design; packing photos and shipping marks from the supplier; an archive per item; notice when a PC expires | Products | To build (slice 2) |
+| 2.3 | Unconfirmed orders to the client in one Excel or a link; as a PI in USD or local currency, with a rate; priced by a margin or a selling price; type CIF, FOB or EXW; the client deletes, edits and adds; check boxes for certificate, sample and design; the changes shown before approval | PIs (types, margin pricing, revisions); the client portal (off) | Partly: line check boxes to build (slice 3); the client's edit link waits for Q-T9 |
+| 2.4 | Orders the client approves move on, those with a tax refund marked; a missing or expired PC offers a request to the certificate agent; a design offers a request to the designer; contracts sent to suppliers; deposits and pickup dates arranged | PI confirmation, order contracts, the follow-up board | To build: tax refund, the PC check and the requests (slice 3) |
+| 2.5 | Samples before production (approved → the order is confirmed; rejected → the factory is told why and asked for another) and after; followed in the system | Samples | To build: the gate on the order contract and the factory notice (slice 4) |
+| 2.6 | Receipt in the warehouse: client told with actual CBM and weight and the total received to date; receipts suggested by container volume, weight and position (inside, middle, outside); refused without packing photos and shipping marks when needed; expenses at receipt with who paid; supply value and the supplier's expenses to the supplier's account; office-paid expenses need the payment and its proof | Goods received | To build (slice 5) |
+| 2.7 | Payment term set at receipt; due payments listed; several orders paid at once; supplier notices | Payments | To build (slice 5) |
+| 2.8 | Shipping agents asked for prices (inland + sea), the best suggested, sent to the client with the pickup date; 68 CBM and 28 t watched | Containers (shipments, the loading plan) | To build: agent quotes (slice 6); 40HQ is 68 CBM / 28 t |
+| 2.9 | FOB orders loaded at factories: nearby orders suggested within volume and weight | Loading plan | To build (slice 6): factory and warehouse locations (Q-T4) |
+| 2.10 | Loading by barcode; another client's goods only with management's and the client's permission, both recorded; tax-refund orders only after a tax-inclusive invoice is opened; loading expenses with proofs; client told what was and was not loaded; packing list without prices | Containers (loads, packing list) | Partly: the rest to build (slice 6) |
+| 2.11 | One SC per container with a PC item; invoice matched with the packing list before the request; SC number and date kept on the container | Containers | To build (slice 7) |
+| 2.12 | Not "shipped" before the SC (when needed) and the loading expense proofs; not invoiced before the shipping cost document; inland and sea freight in USD and RMB to the shipping agent's statement as payable; the container invoiced by selling price or by commission; the account manager or accounts told | Containers, the shipping bill, the commercial invoice | To build (slice 7); the commission model per Q-S3 |
+| 2.13 | Each container followed from booking to the client; staff told to prepare release documents before arrival; PC, SC and documents kept with item, supplier and container | Container board, attachments, alerts | To build: the release alert and the archive links (slice 7) |
+| 4 | An order board with each order's stage; a container board; each person's work for today; one file per order and per container in time order; status colours, search, filters, Excel export | Home, the PI page's order status, the container board | To build (slice 8) |
+| 5 | One notification centre inside, WhatsApp or email outside, for the eighteen events S7 lists | In-app notifications; WhatsApp for container statuses | To build with each slice, and the "to send" list |
+| 6 | Gates before each step; checks at entry; matching ordered, received and loaded, and invoice, packing list and SC; an exceptions report; the audit log; closed records changed only with a permission and a reason | Audit log, role editor | To build (slices 1–8) |
+| 7 | Chinese for the warehouse and purchasing screens in full; Arabic and English elsewhere; each user picks; messages and files to suppliers in Chinese | Every screen in all three languages; the order contract is bilingual | Built; supplier notices go in Chinese |
+
 ## 6. Roles and permissions
 
 OPEN — proposed roles, from the jobs S2 and S3 imply. They replace the starter's `supervisor`
@@ -746,6 +786,15 @@ Grouped by the sub-project they block (§10); the first group is needed first.
 | Q-S6 | S5 1.7: the preset warehouses; who decides between loading from the factory and from a warehouse, and when | MASDAR | §5.9 |
 | Q-S7 | S5 4.3, 4.4: what Marketing and AI development should do | MASDAR | §5.9 |
 | Q-S8 | The screens S5 does not name (Quotations, Service invoices, Claims & notes, Expense claims, Budgets, Fixed assets, Profit, HR, the client portal): keep them, or hide them for now? | MASDAR | §5.9 |
+| Q-T1 | S7 2.4: are the certificate agents and the designers outside companies or MASDAR's own staff? | MASDAR | §5.10 |
+| Q-T2 | S7 2.10: the "tax-inclusive invoice" that must be opened before a tax-refund order loads: the factory's VAT invoice (fapiao)? What is recorded from it? | MASDAR and its accountant | §5.10 |
+| Q-T3 | S7 2.7: the payment term set at receipt: days from receipt, or a date? Is there a usual term per supplier? | MASDAR | §5.10 |
+| Q-T4 | S7 2.9, 8: how close is "near" for FOB loading: the same city or district, or a distance in km? | MASDAR | §5.10 |
+| Q-T5 | S7 8: is there access to the SABER platform, or are certificates entered by hand? | MASDAR | §5.10 |
+| Q-T6 | S7 2.10: barcodes: does MASDAR label the cartons, or scan the factory's labels? Which scanners? | MASDAR | §5.10 |
+| Q-T7 | S7 2.12: the commission on a container invoice: a percentage of the goods' cost or of their value, per client or per container? (Q-S3) | MASDAR and its accountant | §5.10 |
+| Q-T8 | S7 2.1: the link for a supplier to add items, and asking suppliers for prices automatically: by WeChat, WhatsApp or a page of the system? | MASDAR | §5.10 |
+| Q-T9 | S7 2.3: the client's Excel or link to edit unconfirmed orders: through the client portal (built, off), or an Excel file sent and read back? | MASDAR | §5.10 |
 
 ## 12. Readings
 
@@ -808,3 +857,7 @@ Decisions settled during the build from this spec (marked `INFERRED`) or with th
 | 2026-11-29 | DECIDED | The screens use S5's names: Proforma invoices (PI), not sales orders (S6 asked the same); Order contracts (OC) for the orders with factories and their printed contract ("ORDER CONTRACT 订货合同"); Goods received (GRN); Containers; Shipping agents. "Clients" stays until MASDAR asks for S5's "Customers". |
 | 2026-11-29 | DECIDED | A PI has a type: EXW, FOB or CIF (S6). Finance (S5 section 3) is not extended until MASDAR's finance department has spoken (S6). |
 | 2026-11-29 | DECIDED | A chosen factory quote goes straight onto a PI line (S6: the PI is the FQ with MASDAR's margin and costs): price = the factory's price in the PI's currency at the latest rate × (1 + margin %) + other costs per unit. The margin is typed, or proposed from a business default that stays empty until MASDAR gives one; the factory and its price stay on the line, never printed. The quotation step stays until Q-S8. |
+| 2026-12-17 | DECIDED | MASDAR asked to restructure the system on S7. S7 settles the process (stages, gates, certificates, notices); S5 still sets the menu. Where S7 differs from S5 or S6, S7 wins. S7 also says how receipts, freight and the container invoice reach the books, so those parts of finance are built now, through posting rules the accountant can change. |
+| 2026-12-17 | INFERRED | A gate lists what is missing with links, on the screen before the button and in the refusal. Where S7 allows a warning instead of a block (sending an order contract without a valid PC), a switch on Lists & options chooses; it blocks by default. |
+| 2026-12-17 | INFERRED | S7's usual container is 68 CBM and 28 tonnes: the 40' high cube's weight limit becomes 28,000 kg where it was still the seeded 26,500. |
+| 2026-12-17 | INFERRED | Notices to clients, suppliers, agents and designers are written by the system at each event, kept in a log in the reader's language (suppliers in Chinese, S7 7), and sent on WhatsApp or email where a channel is set; otherwise they wait for a person to send them. |
