@@ -1,16 +1,18 @@
-{{-- Expenses at receipt (spec §5.10, S7 2.6): delivery, packing, labels, labour, with who paid.
-     Params: $expenses, and either $fixedOrder (the order page) or $orderOptions (the goods received
-     screen); plus OperationExpenseController::formData(). The form's errors show only when it was
-     the one sent (_form = expense). --}}
+{{-- Expenses at receipt (spec §5.10, S7 2.6) or at loading (S7 2.10): delivery, packing, labels,
+     labour, with who paid. Params: $expenses, and either $fixedOrder (the order page) or $orderOptions
+     (the goods received screen); for a loading, $fixedContainer and $orderOptions (the orders booked on
+     its shipment, optional unless the supplier paid); plus OperationExpenseController::formData().
+     The form's errors show only when it was the one sent (_form = expense). --}}
 @php
+    $loading = isset($fixedContainer);
     $mine = old('_form') === 'expense';
     $err = fn (string $f) => $mine && $errors->has($f) ? 'is-invalid' : '';
     $kinds = \App\Models\Lookup::options('operation_expense');
     $currencies = array_keys(\App\Models\Lookup::options('currency'));
     $paidBy = $mine ? old('paid_by', 'supplier') : 'supplier';
 @endphp
-<x-section :title="__('Expenses at receipt')" icon="truck-flatbed" flush class="mt-3" id="expenses"
-           :subtitle="__('Delivery, packing, labels and labour, with who paid. The supplier\'s are owed to them; the office\'s are payments with their proof.')">
+<x-section :title="$loading ? __('Expenses at loading') : __('Expenses at receipt')" icon="truck-flatbed" flush class="mt-3" id="expenses"
+           :subtitle="$loading ? __('Labour and other costs of the loading, with who paid. A factory loading an FOB order may pay them: they are owed to it.') : __('Delivery, packing, labels and labour, with who paid. The supplier\'s are owed to them; the office\'s are payments with their proof.')">
     <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
             <thead><tr>
@@ -60,17 +62,23 @@
             <form method="POST" action="{{ route('operation-expenses.store') }}" enctype="multipart/form-data" class="row g-2 mt-2">
                 @csrf
                 <input type="hidden" name="_form" value="expense">
+                @if($loading)
+                    <input type="hidden" name="stage" value="loading">
+                    <input type="hidden" name="container_id" value="{{ $fixedContainer->id }}">
+                    @if($mine)@error('container_id')<div class="col-12 text-danger small">{{ $message }}</div>@enderror @endif
+                @endif
                 @if(isset($fixedOrder))
                     <input type="hidden" name="supplier_order_id" value="{{ $fixedOrder->id }}">
                 @else
                     <div class="col-12 col-md-4">
-                        <label class="form-label" for="ex-order">{{ __('Order contract') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
-                        <select id="ex-order" name="supplier_order_id" required class="form-select form-select-sm {{ $err('supplier_order_id') }}">
-                            <option value="">{{ __('Choose…') }}</option>
+                        <label class="form-label" for="ex-order">{{ __('Order contract') }} @unless($loading)<span class="app-fu-req" aria-hidden="true">*</span>@endunless</label>
+                        <select id="ex-order" name="supplier_order_id" @unless($loading) required @endunless class="form-select form-select-sm {{ $err('supplier_order_id') }}" @if($loading) aria-describedby="ex-order-help" @endif>
+                            <option value="">{{ $loading ? __('The whole container') : __('Choose…') }}</option>
                             @foreach($orderOptions as $o)
                                 <option value="{{ $o->id }}" @selected($mine && (int) old('supplier_order_id') === $o->id)>{{ $o->number }}</option>
                             @endforeach
                         </select>
+                        @if($loading)<div class="form-text" id="ex-order-help">{{ __('When the factory paid, choose its order contract.') }}</div>@endif
                         @if($mine)@error('supplier_order_id')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
                     </div>
                 @endif

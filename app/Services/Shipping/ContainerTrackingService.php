@@ -131,6 +131,8 @@ class ContainerTrackingService
         if (! $this->queries->isBooked($shipment, $order)) {
             throw ValidationException::withMessages(['supplier_order_line_id' => __('Book the order :order on this shipment before loading it.', ['order' => $order->number])]);
         }
+        // S7 2.10: another client's goods need both permissions; a tax-refund order its tax invoice.
+        app(LoadingGates::class)->load($container, $line)->assert(true, 'supplier_order_line_id');
 
         $exception = null;
         if (BusinessSetting::current()->block_loading_unpaid) {
@@ -168,12 +170,23 @@ class ContainerTrackingService
                 if ($this->queries->orderFullyLoaded($order)) {
                     app(OrderStepService::class)->recordAutomatic($order, 'loading', $by, 'Loaded in '.($container->container_no ?: $shipment->number));
                 }
+                // S7 2.10: the client is told what went in and what did not.
+                if ($clientId = $line->piLine?->proformaInvoice?->client_id) {
+                    app(ClientLoadNotices::class)->tell($container, (int) $clientId, substr($loadedOn, 0, 10), $by);
+                }
 
                 return $load;
             });
         } catch (QueryException $e) {
             if ($e->getCode() !== '23514') {
                 throw $e;
+            }
+            // The S7 rules held by the database (container_loads_s7_guard), said plainly.
+            if (str_contains($e->getMessage(), 'only with management')) {
+                throw ValidationException::withMessages(['supplier_order_line_id' => __('Another client\'s goods go into this container only with management\'s permission and the client\'s agreement.')]);
+            }
+            if (str_contains($e->getMessage(), 'tax-inclusive invoice')) {
+                throw ValidationException::withMessages(['supplier_order_line_id' => __('An order with a tax refund is loaded only once its tax-inclusive invoice is filed on it.')]);
             }
             $figures = $this->queries->lineCartons($line->id);
             throw ValidationException::withMessages(['cartons' => __('Only :available cartons of this line are received and not yet loaded (:received received, :loaded loaded).', [
@@ -209,6 +222,9 @@ class ContainerTrackingService
                 $order = $line->supplierOrder;
                 if ($order && ! $this->queries->orderFullyLoaded($order)) {
                     app(OrderStepService::class)->reopenAutomatic($order, 'loading', $by, 'Unloaded from '.($container->container_no ?: $container->shipment?->number));
+                }
+                if ($clientId = $line->piLine()->first()?->proformaInvoice?->client_id) {
+                    app(ClientLoadNotices::class)->tell($container, (int) $clientId, substr($unloadedOn, 0, 10), $by);
                 }
 
                 return $load;

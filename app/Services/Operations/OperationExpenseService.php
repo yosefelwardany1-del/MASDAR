@@ -3,6 +3,7 @@
 namespace App\Services\Operations;
 
 use App\Models\Account;
+use App\Models\Container;
 use App\Models\Lookup;
 use App\Models\OperationExpense;
 use App\Models\PostingRule;
@@ -18,8 +19,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The only writer of operation_expenses (spec §5.10, S7 2.6): money spent at a receipt in the
- * warehouse — delivery, packing, labels, labour — with who paid it.
+ * The only writer of operation_expenses (spec §5.10, S7 2.6 and 2.10): money spent at a receipt in
+ * the warehouse or at a loading — delivery, packing, labels, labour — with who paid it. A receipt
+ * expense is for an order contract; a loading expense for a container (and, when the supplier paid
+ * it, for that supplier's order contract).
  *
  * - Paid by the supplier: owed to them, and posted to their account from the accounting queue
  *   (PostingService::postOperationExpense), apart from the supply value.
@@ -39,15 +42,24 @@ class OperationExpenseService
     public function record(array $data, User $by, ?UploadedFile $proof = null): OperationExpense
     {
         $stage = (string) ($data['stage'] ?? 'receipt');
-        if ($stage !== 'receipt') {
+        if (! array_key_exists($stage, OperationExpense::STAGES)) {
             throw ValidationException::withMessages(['stage' => __('Choose where the money was spent.')]);
         }
-        if (! $by->can('goods_receipts.edit') && ! $by->can('supplier_orders.edit')) {
+        if (! $this->mayRecord($by, $stage)) {
             throw new AuthorizationException(__('You may not do this.'));
         }
-        $order = SupplierOrder::query()->find((int) ($data['supplier_order_id'] ?? 0));
-        if (! $order || $order->status === 'cancelled') {
-            throw ValidationException::withMessages(['supplier_order_id' => __('Choose the order contract the expense is for.')]);
+        $container = null;
+        if ($stage === 'loading') {
+            $container = Container::query()->find((int) ($data['container_id'] ?? 0));
+            if (! $container) {
+                throw ValidationException::withMessages(['container_id' => __('Choose the container the expense is for.')]);
+            }
+        }
+        $order = filled($data['supplier_order_id'] ?? null) ? SupplierOrder::query()->find((int) $data['supplier_order_id']) : null;
+        if ($order?->status === 'cancelled' || (! $order && ($stage === 'receipt' || ($data['paid_by'] ?? null) === 'supplier'))) {
+            throw ValidationException::withMessages(['supplier_order_id' => $stage === 'loading'
+                ? __('An expense the supplier paid is for their order contract: choose it.')
+                : __('Choose the order contract the expense is for.')]);
         }
         $kind = (string) ($data['kind'] ?? '');
         if (! array_key_exists($kind, Lookup::options('operation_expense'))) {
@@ -68,9 +80,9 @@ class OperationExpenseService
         }
         $description = filled($data['description'] ?? null) ? mb_substr(trim((string) $data['description']), 0, 255) : null;
 
-        return DB::transaction(function () use ($data, $by, $proof, $order, $kind, $amount, $on, $paidBy, $description) {
+        return DB::transaction(function () use ($data, $by, $proof, $stage, $container, $order, $kind, $amount, $on, $paidBy, $description) {
             $values = [
-                'stage' => 'receipt', 'supplier_order_id' => $order->id, 'kind' => $kind, 'description' => $description,
+                'stage' => $stage, 'supplier_order_id' => $order?->id, 'container_id' => $container?->id, 'kind' => $kind, 'description' => $description,
                 'incurred_on' => $on->toDateString(), 'amount' => $amount, 'paid_by' => $paidBy,
             ];
             if ($paidBy === 'supplier') {
@@ -80,19 +92,25 @@ class OperationExpenseService
                 }
                 $values += ['currency' => $currency, 'supplier_id' => $order->supplier_id];
             } else {
-                $values += $this->officePayment($data, $by, $proof, $order, $kind, $amount, $on, $description);
+                $values += $this->officePayment($data, $by, $proof, $order, $container, $kind, $amount, $on, $description);
             }
 
             $expense = OperationExpense::create($values + ['created_by' => $by->id]);
-            AuditTrail::record('created', $expense, [], $values + ['supplier_order' => $order->number]);
+            AuditTrail::record('created', $expense, [], $values + ['supplier_order' => $order?->number, 'container' => $container?->container_no]);
 
             return $expense;
         });
     }
 
+    /** Receipt expenses by whoever receives goods or follows orders; loading expenses by whoever loads containers. */
+    public function mayRecord(User $user, string $stage): bool
+    {
+        return $stage === 'loading' ? $user->can('containers.edit') : ($user->can('goods_receipts.edit') || $user->can('supplier_orders.edit'));
+    }
+
     public function void(OperationExpense $expense, string $reason, User $by): OperationExpense
     {
-        if (! $by->can('goods_receipts.edit') && ! $by->can('supplier_orders.edit')) {
+        if (! $this->mayRecord($by, $expense->stage)) {
             throw new AuthorizationException(__('You may not do this.'));
         }
         $reason = trim($reason);
@@ -125,7 +143,7 @@ class OperationExpenseService
      *
      * @return array{currency: string, payment_id: int}
      */
-    private function officePayment(array $data, User $by, ?UploadedFile $proof, SupplierOrder $order, string $kind, string $amount, CarbonImmutable $on, ?string $description): array
+    private function officePayment(array $data, User $by, ?UploadedFile $proof, ?SupplierOrder $order, ?Container $container, string $kind, string $amount, CarbonImmutable $on, ?string $description): array
     {
         if (! $by->can('payments.edit')) {
             throw ValidationException::withMessages(['paid_by' => __('An expense the office paid is a payment: someone who records payments enters it.')]);
@@ -143,10 +161,12 @@ class OperationExpenseService
         if (! $counter || ! Account::query()->whereKey($counter)->exists()) {
             throw ValidationException::withMessages(['counter_account_id' => __('Choose the account the expense is booked to.')]);
         }
+        $for = array_filter([$container ? ($container->container_no ?: '#'.$container->id) : null, $order?->number]);
         $payment = $this->payments->record([
             'kind' => 'expense', 'paid_on' => $on->toDateString(), 'money_account_id' => $data['money_account_id'] ?? null,
             'amount' => $amount, 'counter_account_id' => $counter, 'reference' => mb_substr($reference, 0, 120),
-            'note' => mb_substr(trim(Lookup::label('operation_expense', $kind).' — '.$order->number.($description ? ' — '.$description : '')), 0, 2000),
+            'container_id' => $container?->id,
+            'note' => mb_substr(trim(Lookup::label('operation_expense', $kind).' — '.implode(' — ', $for).($description ? ' — '.$description : '')), 0, 2000),
         ], $by, [$proof]);
 
         return ['currency' => $payment->currency, 'payment_id' => $payment->id];

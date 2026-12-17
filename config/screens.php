@@ -94,7 +94,8 @@ return [
         'route' => 'containers.index',
         'group' => 'operations',
         'icon' => 'bi-boxes',
-        'levels' => ['view', 'edit'],
+        // approve (S7 2.10): management's permission for another client's goods in a container.
+        'levels' => ['view', 'edit', 'approve'],
         'active' => ['containers.*', 'shipments.*'],
         'signed_in' => false,
     ],

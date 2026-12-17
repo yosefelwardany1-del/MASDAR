@@ -3,19 +3,30 @@
 namespace App\Http\Controllers\Shipping;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SupplierOrders\OperationExpenseController;
 use App\Models\BusinessSetting;
 use App\Models\Container;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Setting;
 use App\Models\Shipment;
+use App\Models\SupplierOrder;
+use App\Models\SupplierOrderLine;
+use App\Models\User;
+use App\Services\Shipping\ContainerPermissionService;
 use App\Services\Shipping\ContainerPlanQueries;
 use App\Services\Shipping\ContainerPlanService;
+use App\Services\Shipping\LoadingGates;
 use App\Services\Shipping\ShipmentService;
 use App\Services\Shipping\ShippingQueries;
+use App\Services\Workflow\GateResult;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The container board (spec §5.5, §7) and a container's page: its status timeline, what is
@@ -75,7 +86,7 @@ class ContainerController extends Controller
             'eta' => $this->queries->etaFlag($container->shipment->eta?->toDateString(), $row->status_sort),
             'contents' => $this->queries->contents([$container->id], $clientIds),
             'totals' => $this->queries->contentTotals([$container->id], $clientIds),
-            'loadable' => $user->can('containers.edit') ? $this->queries->loadableLines($container->shipment, $clientIds) : collect(),
+            'loadable' => $loadable = $user->can('containers.edit') ? $this->queries->loadableLines($container->shipment, $clientIds) : collect(),
             'seesSuppliers' => Visibility::canSeeSupplierPrices($user),
             'statuses' => $this->queries->names('container_status'),
             'statusOptions' => $this->queries->statusOptions(),
@@ -85,7 +96,65 @@ class ContainerController extends Controller
             'statusSorts' => $this->statusSorts(),
             'plan' => $plan = app(ContainerPlanQueries::class)->lines($container, $clientIds),
             'planTotals' => app(ContainerPlanQueries::class)->totals($plan, $row),
+            // S7 2.10: the loading gates per line, the sharing permissions, the loading expenses.
+            'lineGates' => $this->lineGates($container, $loadable),
+            'permissions' => $container->permissions()->with(['client', 'giver'])->get(),
+            'sharingClients' => $this->sharingClients($container),
+            'expenses' => OperationExpense::query()->where('container_id', $container->id)->with(['supplierOrder', 'payment', 'creator'])->orderByDesc('id')->get(),
+            'expenseOrders' => SupplierOrder::query()->whereIn('id', DB::table('shipment_orders')->where('shipment_id', $container->shipment_id)->select('supplier_order_id'))->orderBy('number')->get(['id', 'number', 'currency']),
+        ] + OperationExpenseController::formData($user, 'loading'));
+    }
+
+    /** S7 2.10: what each loadable line waits for, for the lines that wait. @return array<int, GateResult> */
+    private function lineGates(Container $container, $loadable): array
+    {
+        $gates = app(LoadingGates::class);
+        $out = [];
+        foreach ($loadable as $l) {
+            $gate = $gates->load($container, SupplierOrderLine::query()->find($l->supplier_order_line_id));
+            if (! $gate->isClear()) {
+                $out[$l->supplier_order_line_id] = $gate;
+            }
+        }
+
+        return $out;
+    }
+
+    /** The other clients whose goods are booked on the container's shipment (S7 2.10). */
+    private function sharingClients(Container $container)
+    {
+        if (! $container->client_id) {
+            return collect();
+        }
+
+        return Party::query()->clients()->where('id', '<>', $container->client_id)
+            ->whereIn('id', DB::table('shipment_orders as b')->join('supplier_order_lines as l', 'l.supplier_order_id', '=', 'b.supplier_order_id')
+                ->join('pi_lines as pl', 'pl.id', '=', 'l.pi_line_id')->join('proforma_invoices as pi', 'pi.id', '=', 'pl.proforma_invoice_id')
+                ->where('b.shipment_id', $container->shipment_id)->select('pi.client_id'))
+            ->orderBy('name')->get(['id', 'name']);
+    }
+
+    /** S7 2.10: management's permission or the client's agreement for another client's goods. */
+    public function grantPermission(Request $request, Container $container, ContainerPermissionService $permissions)
+    {
+        abort_unless($this->queries->canSeeContainer($request->user(), $container), 404);
+        $data = $request->validate([
+            'client_id' => ['required', 'integer'],
+            'kind' => ['required', 'in:management,client'],
+            'contact' => ['nullable', 'required_if:kind,client', 'string', 'max:120'],
+            'given_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'contact.required_if' => __('Say who at the client agreed, and how (WhatsApp, email, call).'),
+            'given_on.before_or_equal' => __('The date cannot be in the future.'),
         ]);
+        $client = Party::query()->clients()->find((int) $data['client_id']);
+        if (! $client) {
+            throw ValidationException::withMessages(['client_id' => __('Choose another client, whose goods are to share the container.')]);
+        }
+        $permissions->grant($container, $client, $data['kind'], $data, $request->user());
+
+        return redirect()->to(route('containers.show', $container).'#sharing')->with('success', __('Permission recorded.'));
     }
 
     /** S5 1.6: save the loading plan — cartons per order line, before loading. */
@@ -126,6 +195,7 @@ class ContainerController extends Controller
         return view('containers.edit', [
             'container' => $container->load('shipment'),
             'typeOptions' => $this->typeOptions($container),
+            'clientChoices' => self::clientChoices(request()->user(), $container),
         ]);
     }
 
@@ -227,6 +297,22 @@ class ContainerController extends Controller
             'container_type' => ['nullable', Rule::in(array_map('strval', array_keys($this->typeOptions($container))))],
             'seal_no' => 'nullable|string|max:40',
             'notes' => 'nullable|string|max:5000',
+            'client_id' => ['nullable', 'integer', Rule::exists('parties', 'id')->where('is_client', true)],
         ];
+    }
+
+    /**
+     * The clients a container may be for (S7 2.10), those the user sees, plus its own.
+     *
+     * @return Collection<int, Party>
+     */
+    public static function clientChoices(User $user, ?Container $container = null): Collection
+    {
+        $clients = Visibility::scopeClients(Party::query()->clients(), $user)->orderBy('name')->get(['id', 'name']);
+        if ($container?->client_id && ! $clients->contains('id', $container->client_id)) {
+            $clients->push(Party::query()->find($container->client_id, ['id', 'name']));
+        }
+
+        return $clients->filter()->values();
     }
 }

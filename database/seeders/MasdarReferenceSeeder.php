@@ -34,7 +34,7 @@ class MasdarReferenceSeeder extends Seeder
         'container_type' => [
             ['20GP', "20' standard", 'حاوية 20 قدم', '20尺普柜', ['cbm' => 28, 'max_kg' => 21700]],
             ['40GP', "40' standard", 'حاوية 40 قدم', '40尺普柜', ['cbm' => 58, 'max_kg' => 26500]],
-            ['40HQ', "40' high cube", 'حاوية 40 قدم عالية', '40尺高柜', ['cbm' => 68, 'max_kg' => 26500]],
+            ['40HQ', "40' high cube", 'حاوية 40 قدم عالية', '40尺高柜', ['cbm' => 68, 'max_kg' => 28000]],
             ['LCL', 'Shared container (LCL)', 'شحن جزئي (LCL)', '拼箱'],
         ],
         // The order IS the path a container moves along (I8): keep it in the order things happen.

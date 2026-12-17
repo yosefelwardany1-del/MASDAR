@@ -96,6 +96,7 @@ class ShipmentController extends Controller
             'statuses' => $this->queries->names('container_status'),
             'types' => $this->queries->names('container_type'),
             'typeOptions' => Lookup::options('container_type'),
+            'clientChoices' => ContainerController::clientChoices($request->user()),
             'modes' => $this->queries->names('shipping_mode'),
             'ports' => $this->queries->names('port'),
             'arrivedSort' => $this->queries->arrivedSort(),

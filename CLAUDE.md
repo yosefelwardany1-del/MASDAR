@@ -375,6 +375,12 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   accounting queue by `PostingService::postOperationExpense`, rule `operation_expense`, account 5203) or by
   the office (a payment of kind `expense` through `PaymentService::record`, with its proof; needs
   `payments.edit`). Never changed; voided with a reason once its payment or entry is reversed (trigger).
+- **Loading gates** (`Shipping\LoadingGates`, read-only; `ContainerPermissionService`): a container is for a client
+  (`containers.client_id`, fixed once goods are in). Another client's goods go in only with management's permission
+  (`containers.approve`) and that client's agreement (`container_permissions`, append-only); a PI with `tax_refund` loads only
+  once its order contract has an attachment of kind `tax_invoice`. Both are triggers on `container_loads` too.
+  `Shipping\ClientLoadNotices` tells the client what was loaded and what was not (one notice per client and day). Loading
+  expenses are `operation_expenses` at stage `loading` with a `container_id`.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

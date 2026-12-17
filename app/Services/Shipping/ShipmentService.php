@@ -27,7 +27,8 @@ class ShipmentService
         'etd', 'eta', 'vessel', 'voyage', 'bl_number', 'incoterm', 'notes',
     ];
 
-    public const CONTAINER_FIELDS = ['container_no', 'container_type', 'seal_no', 'notes'];
+    // client_id (S7 2.10): the client the container is for; another client's goods need permissions.
+    public const CONTAINER_FIELDS = ['container_no', 'container_type', 'seal_no', 'notes', 'client_id'];
 
     public function __construct(private NumberingService $numbers, private ShippingQueries $queries) {}
 
@@ -72,9 +73,14 @@ class ShipmentService
 
     public function updateContainer(Container $container, array $data, User $by): Container
     {
-        return DB::transaction(function () use ($container, $data) {
+        $values = $this->pick($data, self::CONTAINER_FIELDS);
+        if (array_key_exists('client_id', $values) && (int) $values['client_id'] !== (int) $container->client_id && $this->queries->hasGoods($container)) {
+            throw ValidationException::withMessages(['client_id' => __('The container has goods in it: its client stays.')]);
+        }
+
+        return DB::transaction(function () use ($container, $values) {
             $old = $this->snapshot($container, self::CONTAINER_FIELDS);
-            $container->update($this->pick($data, self::CONTAINER_FIELDS));
+            $container->update($values);
             [$before, $after] = $this->changes($old, $this->snapshot($container->refresh(), self::CONTAINER_FIELDS));
             if ($after !== []) {
                 AuditTrail::record('updated', $container, $before, $after);

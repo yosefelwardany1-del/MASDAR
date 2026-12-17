@@ -31,6 +31,10 @@ Route::get('containers/{container}/plan', [ContainerController::class, 'printPla
 Route::get('containers/{container}/commercial-invoice', [ContainerController::class, 'commercialInvoice'])
     ->whereNumber('container')->middleware(['can:containers.view', 'can:proforma_invoices.view'])->name('containers.commercial-invoice');
 
+// S7 2.10: permissions for another client's goods (management's needs containers.approve, checked by the writer).
+Route::post('containers/{container}/permissions', [ContainerController::class, 'grantPermission'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.permissions.store');
+
 // Status events and loads: append-only rows (I2, I6, I8).
 Route::post('containers/{container}/events', [ContainerTrackingController::class, 'storeEvent'])
     ->whereNumber('container')->middleware('can:containers.edit')->name('containers.events.store');

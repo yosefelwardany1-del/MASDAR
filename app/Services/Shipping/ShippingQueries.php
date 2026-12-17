@@ -378,6 +378,7 @@ class ShippingQueries
             ->select([
                 'sol.id as supplier_order_line_id', 'so.id as supplier_order_id', 'so.number as supplier_order_number',
                 'pi.pi_number', 'cp.name as client_name', 'pl.line_no', 'pl.description', 'pr.name as product_name',
+                'cp.id as client_id', 'pi.tax_refund', 'pr.code as product_code',
             ])
             ->selectRaw("$received AS received")
             ->selectRaw("$loaded AS loaded")
@@ -421,6 +422,13 @@ class ShippingQueries
             ->havingRaw('SUM(cl.cartons) <> 0')
             ->selectRaw('1')
             ->exists();
+    }
+
+    /** True when $container holds goods (net of unloads). */
+    public function hasGoods(Container $container): bool
+    {
+        return DB::table('container_loads')->where('container_id', $container->id)
+            ->groupBy('supplier_order_line_id')->havingRaw('SUM(cartons) > 0')->selectRaw('1')->exists();
     }
 
     /** Net cartons of one supplier order line inside one container. */

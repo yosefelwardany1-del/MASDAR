@@ -569,7 +569,7 @@ class PostingService
     public function postOperationExpense(OperationExpense $expense, User $by): JournalEntry
     {
         $this->authorize($by, 'accounting.edit');
-        $expense = OperationExpense::query()->with(['supplier', 'supplierOrder'])->findOrFail($expense->id);
+        $expense = OperationExpense::query()->with(['supplier', 'supplierOrder', 'container'])->findOrFail($expense->id);
         $what = $expense->supplierOrder?->number ?? (string) $expense->id;
         if ($expense->paid_by !== 'supplier' || $expense->isVoid()) {
             throw new AccountingException(__('Only an expense the supplier paid, not voided, is posted here; :what is not.', ['what' => $what]));
@@ -585,7 +585,9 @@ class PostingService
         return $this->postNew([
             'entry_date' => $date, 'event' => 'operation_expense',
             'source_type' => self::SOURCE_OPERATION_EXPENSE, 'source_id' => $expense->id,
-            'description' => $this->stored('Expense at receipt of order contract :number paid by :supplier', ['number' => $what, 'supplier' => $expense->supplier?->name]),
+            'description' => $expense->stage === 'loading'
+                ? $this->stored('Expense at loading of :container for order contract :number paid by :supplier', ['container' => $expense->container?->container_no ?: '#'.$expense->container_id, 'number' => $what, 'supplier' => $expense->supplier?->name])
+                : $this->stored('Expense at receipt of order contract :number paid by :supplier', ['number' => $what, 'supplier' => $expense->supplier?->name]),
         ], [
             $this->line($this->ruleAccount('operation_expense', 'debit'), 'debit', $book, $expense->currency, $amount, $rate, null, $what),
             $this->line($this->ruleAccount('operation_expense', 'credit'), 'credit', $book, $expense->currency, $amount, $rate, $expense->supplier_id, $what),

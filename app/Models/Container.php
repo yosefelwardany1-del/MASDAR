@@ -33,6 +33,18 @@ class Container extends Model
         return $user->can($screen) && app(ShippingQueries::class)->canSeeContainer($user, $this);
     }
 
+    /** S7 2.10: the client the container is for. */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Party::class, 'client_id');
+    }
+
+    /** S7 2.10: permissions for other clients' goods to go in. */
+    public function permissions(): HasMany
+    {
+        return $this->hasMany(ContainerPermission::class)->orderBy('id');
+    }
+
     public function shipment(): BelongsTo
     {
         return $this->belongsTo(Shipment::class);

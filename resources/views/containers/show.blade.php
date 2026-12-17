@@ -41,6 +41,7 @@
     $ltr = fn (?string $text) => new HtmlString('<span class="app-ltr">'.e($text ?: '—').'</span>');
     $detailItems = [
         __('Container type') => $typeName,
+        __('For the client') => $container->client?->name ?? __('Not chosen'),
         __('Seal no.') => $ltr($container->seal_no),
         __('Shipment') => new HtmlString('<a href="'.e(route('shipments.show', $shipment)).'" class="app-ltr">'.e($shipment->number).'</a>'),
         __('Shipping agent') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
@@ -370,21 +371,30 @@
                 <p class="app-fu-sub mb-0">{{ __('Nothing to load: book an order on this shipment and receive its goods first.') }}</p>
             @else
                 <div class="row g-2 align-items-end">
-                    <div class="col-md-6">
+                    <div class="col-md-3">
+                        <label class="form-label" for="load-scan"><i class="bi bi-upc-scan" aria-hidden="true"></i> {{ __('Scan a carton') }}</label>
+                        <input id="load-scan" type="text" class="form-control" autocomplete="off" dir="ltr" aria-describedby="load-scan-help" data-scan-for="load-line" data-not-found="{{ __('No line to load matches :code.', ['code' => '__CODE__']) }}">
+                        <div class="form-text" id="load-scan-help">{{ __('The line code, the item code or the order contract number picks the line.') }}</div>
+                        <div class="small text-danger d-none" role="alert" id="load-scan-msg"></div>
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label" for="load-line">{{ __('Order line') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
-                        <select id="load-line" name="supplier_order_line_id" class="form-select" required>
+                        <label class="form-label" for="load-line">{{ __('Order line') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
+                        <select id="load-line" name="supplier_order_line_id" class="form-select @error('supplier_order_line_id') is-invalid @enderror" required @error('supplier_order_line_id') aria-describedby="load-line-error" @enderror>
                             @foreach($loadable as $l)
-                                <option value="{{ $l->supplier_order_line_id }}" @selected((string) old('supplier_order_line_id') === (string) $l->supplier_order_line_id)>
-                                    {{ $l->supplier_order_number }} · {{ $l->client_name }} · {{ $l->pi_number }} · {{ \Illuminate\Support\Str::limit($l->product_name ?: $l->description, 40) }} — {{ __(':count cartons available', ['count' => $num($l->available)]) }}
+                                <option value="{{ $l->supplier_order_line_id }}" data-codes="{{ strtoupper(implode(' ', array_filter(['L'.$l->supplier_order_line_id, $l->product_code, $l->supplier_order_number]))) }}" @selected((string) old('supplier_order_line_id') === (string) $l->supplier_order_line_id)>
+                                    @if(isset($lineGates[$l->supplier_order_line_id]))⚠ @endif{{ $l->supplier_order_number }} · {{ $l->client_name }} · {{ $l->pi_number }} · {{ \Illuminate\Support\Str::limit($l->product_name ?: $l->description, 40) }} — {{ __(':count cartons available', ['count' => $num($l->available)]) }}
                                 </option>
                             @endforeach
                         </select>
+                        @error('supplier_order_line_id')<div class="invalid-feedback" id="load-line-error">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-6 col-md-2">
                         <label class="form-label" for="load-cartons">{{ __('Cartons') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
-                        <input id="load-cartons" type="number" name="cartons" class="form-control" min="0" step="any" value="{{ old('cartons') }}" required dir="ltr">
+                        <input id="load-cartons" type="number" name="cartons" class="form-control @error('cartons') is-invalid @enderror" min="0" step="any" value="{{ old('cartons') }}" required dir="ltr">
+                        @error('cartons')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    <div class="col-6 col-md-2">
+                    <div class="col-6 col-md-1">
                         <label class="form-label" for="load-date">{{ __('Date') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
                         <input id="load-date" type="date" name="loaded_on" class="form-control @error('loaded_on') is-invalid @enderror" value="{{ old('loaded_on', now()->toDateString()) }}" required>
                         @error('loaded_on')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -393,10 +403,84 @@
                         <button class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>{{ __('Load') }}</button>
                     </div>
                 </div>
+                @foreach($lineGates as $lineId => $gate)
+                    @php $gl = $loadable->firstWhere('supplier_order_line_id', $lineId); @endphp
+                    <div class="mt-2">
+                        <div class="small fw-semibold"><span class="app-ltr">{{ $gl->supplier_order_number }}</span> · {{ $gl->client_name }} · {{ \Illuminate\Support\Str::limit($gl->product_name ?: $gl->description, 40) }}</div>
+                        <x-gate :result="$gate" />
+                    </div>
+                @endforeach
             @endif
         </form>
     @endcan
 </x-section>
+
+{{-- S7 2.10: another client's goods in this client's container, with both permissions. --}}
+@if($container->client_id && ($permissions->isNotEmpty() || $sharingClients->isNotEmpty()))
+    <x-section :title="__('Sharing the container')" icon="people" flush class="mb-3" id="sharing"
+               :subtitle="__('The container is for :client. Another client\'s goods go in only with management\'s permission and :client\'s agreement.', ['client' => $container->client?->name])">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>{{ __('Client') }}</th><th>{{ __('Management') }}</th><th>{{ __('The client') }}</th></tr></thead>
+                <tbody>
+                @foreach($sharingClients->merge($permissions->pluck('client'))->unique('id') as $other)
+                    @php
+                        $mgmt = $permissions->first(fn ($p) => $p->client_id === $other->id && $p->kind === 'management');
+                        $agreed = $permissions->first(fn ($p) => $p->client_id === $other->id && $p->kind === 'client');
+                    @endphp
+                    <tr>
+                        <td>{{ $other->name }}</td>
+                        <td>
+                            @if($mgmt)
+                                <x-status tone="done">{{ __('Given') }}</x-status>
+                                <div class="small text-muted">{{ $mgmt->giver?->name }} · <span class="app-num">{{ $mgmt->given_on->toDateString() }}</span></div>
+                            @elseif(auth()->user()->can('containers.approve'))
+                                <form method="POST" action="{{ route('containers.permissions.store', $container) }}" class="d-flex gap-1">
+                                    @csrf
+                                    <input type="hidden" name="client_id" value="{{ $other->id }}">
+                                    <input type="hidden" name="kind" value="management">
+                                    <button class="btn btn-sm btn-outline-primary">{{ __('Give management\'s permission') }}</button>
+                                </form>
+                            @else
+                                <x-status tone="due">{{ __('Waiting for management') }}</x-status>
+                            @endif
+                        </td>
+                        <td>
+                            @if($agreed)
+                                <x-status tone="done">{{ __('Agreed') }}</x-status>
+                                <div class="small text-muted">{{ $agreed->contact }} · <span class="app-num">{{ $agreed->given_on->toDateString() }}</span> · {{ __('recorded by :name', ['name' => $agreed->giver?->name]) }}</div>
+                            @elseif(auth()->user()->can('containers.edit'))
+                                @php $mine = (int) old('client_id') === $other->id && old('kind') === 'client'; @endphp
+                                <form method="POST" action="{{ route('containers.permissions.store', $container) }}" class="row g-1 align-items-end">
+                                    @csrf
+                                    <input type="hidden" name="client_id" value="{{ $other->id }}">
+                                    <input type="hidden" name="kind" value="client">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small" for="agree-{{ $other->id }}">{{ __('Who agreed, and how') }}</label>
+                                        <input id="agree-{{ $other->id }}" name="contact" maxlength="120" required class="form-control form-control-sm @if($mine) @error('contact') is-invalid @enderror @endif" value="{{ $mine ? old('contact') : '' }}">
+                                        @if($mine)@error('contact')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label class="form-label small" for="agree-on-{{ $other->id }}">{{ __('Date') }}</label>
+                                        <input id="agree-on-{{ $other->id }}" type="date" name="given_on" max="{{ now()->toDateString() }}" value="{{ $mine ? old('given_on') : now()->toDateString() }}" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="col-6 col-md-3"><button class="btn btn-sm btn-outline-primary w-100">{{ __('Record') }}</button></div>
+                                </form>
+                            @else
+                                <x-status tone="due">{{ __('Waiting for the client') }}</x-status>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+        @error('client_id')<div class="text-danger small p-2">{{ $message }}</div>@enderror
+        @error('kind')<div class="text-danger small p-2">{{ $message }}</div>@enderror
+    </x-section>
+@endif
+
+@include('supplier-orders._expenses', ['expenses' => $expenses, 'fixedContainer' => $container, 'orderOptions' => $expenseOrders])
 
 @include('partials.attachments', ['attachable' => $container, 'type' => 'containers'])
 <p class="app-fu-sub mt-2">{{ __('Attach the B/L, the packing list, the commercial invoice, the certificate of origin and loading photos here.') }}</p>
@@ -411,6 +495,28 @@
             row.addEventListener('hidden.bs.collapse', () => owner?.classList.remove('is-open'));
         });
         document.querySelector('form .is-invalid')?.focus();
+
+        // S7 2.10: a barcode scanner types the code and Enter; the matching line is picked.
+        const scan = document.getElementById('load-scan');
+        scan?.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const code = scan.value.trim().toUpperCase();
+            const select = document.getElementById(scan.dataset.scanFor);
+            const msg = document.getElementById('load-scan-msg');
+            if (!code || !select) return;
+            const match = [...select.options].find((o) => (o.dataset.codes || '').split(' ').includes(code));
+            if (match) {
+                select.value = match.value;
+                msg.classList.add('d-none');
+                scan.value = '';
+                document.getElementById('load-cartons')?.focus();
+            } else {
+                msg.textContent = scan.dataset.notFound.replace('__CODE__', code);
+                msg.classList.remove('d-none');
+                scan.select();
+            }
+        });
     });
 </script>
 @endpush
