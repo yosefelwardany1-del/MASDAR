@@ -35,10 +35,10 @@ trait ShippingFixtures
      *
      * @return array{0: ProformaInvoice, 1: SupplierOrder, 2: list<SupplierOrderLine>}
      */
-    protected function orderFor(?Party $client = null, array $lines = [[]]): array
+    protected function orderFor(?Party $client = null, array $lines = [[]], array $pi = []): array
     {
         $client ??= Party::factory()->client()->create();
-        $pi = ProformaInvoice::factory()->create(['client_id' => $client->id]);
+        $pi = ProformaInvoice::factory()->create(['client_id' => $client->id] + $pi);
         $order = SupplierOrder::factory()->create();
         $orderLines = [];
         foreach (array_values($lines) as $i => $spec) {

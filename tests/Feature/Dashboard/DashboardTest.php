@@ -52,9 +52,13 @@ class DashboardTest extends TestCase
         $arrived = Container::factory()->create(['shipment_id' => Shipment::factory()->create(['eta' => Carbon::today()->subDay()])->id]);
         $this->putGoodsIn($arrived);
         DB::table('container_events')->insert(['container_id' => $arrived->id, 'status' => 'arrived', 'happened_at' => now(), 'user_id' => $logistics->id]);
-
         $this->actingAs($logistics)->get('/')->assertOk()
-            ->assertSee($late->container_no)->assertSee($soon->container_no)->assertDontSee($arrived->container_no);
+            ->assertSee($late->container_no)->assertSee($soon->container_no);
+        // Arrived: off the arrivals list. S7 2.12–2.13: it stays on the home page while its release
+        // documents and freight bill are still to come (ContainerDocumentsTest).
+        $arriving = app(AttentionQueries::class)->containers()->pluck('container_id')->all();
+        $this->assertEqualsCanonicalizing([$late->id, $soon->id], $arriving);
+        $this->assertSame([$arrived->id], app(AttentionQueries::class)->releaseDocuments()->pluck('container_id')->all());
     }
 
     public function test_a_user_without_roles_sees_only_a_welcome(): void

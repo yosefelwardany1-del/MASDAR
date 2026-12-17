@@ -72,6 +72,18 @@ class SendDailyAlerts extends Command
                 }
             }
 
+            // S7 2.12, 2.13: whoever follows containers prepares the release documents before arrival
+            // and records the shipping agent's freight bill.
+            if ($user->can('containers.edit') && ($user->hasRole([Roles::SALES, Roles::LOGISTICS]) || $managers->contains($user))) {
+                $own = $user->hasRole(Roles::SALES) && ! $user->hasRole([Roles::LOGISTICS, Roles::MANAGER]) ? $user->id : null;
+                if ($release = $attention->releaseDocuments($own, 1000)->count()) {
+                    $lines[] = Text::choice('{1} One container arrives soon without its release documents.|[2,*] :count containers arrive soon without their release documents.', $release, ['count' => $release]);
+                }
+                if ($own === null && ($bills = $attention->freightBillsMissing(1000)->count())) {
+                    $lines[] = Text::choice('{1} One container on board has no freight bill yet.|[2,*] :count containers on board have no freight bill yet.', $bills, ['count' => $bills]);
+                }
+            }
+
             // Unpaid before shipping (spec §7): account managers for their clients; the
             // accountant and managers for everyone.
             $everyone = $managers->contains($user) || $user->hasRole(Roles::ACCOUNTANT);

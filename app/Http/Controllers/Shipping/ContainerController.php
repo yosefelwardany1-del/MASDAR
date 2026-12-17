@@ -113,6 +113,7 @@ class ContainerController extends Controller
             'nearby' => app(NearbyOrders::class)->for($container, $clientIds),
             // S7 2.11–2.12: the SC, what asking for it waits for, and what "On board" waits for.
             'needsSc' => $shipped->needsSc($container),
+            'pcs' => $shipped->certificates($container),
             'scs' => ShipmentCertificate::query()->where('container_id', $container->id)->with(['agent', 'creator', 'voider', 'attachments'])->orderByDesc('id')->get(),
             'scGate' => $shipped->scRequest($container),
             'boardGate' => $shipped->crossesBoard($container, 'on_board') ? $shipped->onBoard($container) : null,

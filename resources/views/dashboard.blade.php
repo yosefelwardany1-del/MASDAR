@@ -171,6 +171,40 @@
             </div>
         @endcan
 
+        @if($releaseDocuments->isNotEmpty() || $freightBillsMissing->isNotEmpty())
+            {{-- S7 2.12, 2.13: release documents to prepare before a container arrives; freight bills to record. --}}
+            <div class="col-xl-6">
+                <section class="app-card h-100" aria-labelledby="container-docs-head">
+                    <div class="app-card__head border-bottom" id="container-docs-head">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>{{ __('Container documents to prepare') }}
+                    </div>
+                    <ul class="app-list">
+                        @foreach($releaseDocuments as $row)
+                            <li class="app-list__row">
+                                <div class="app-list__main">
+                                    <a href="{{ route('containers.show', $row->container_id) }}#documents" class="app-list__title app-ltr">{{ $row->container_no ?: $row->shipment_number }}</a>
+                                    <div class="app-list__sub">{{ __('Release documents not filed') }}</div>
+                                </div>
+                                <span class="app-pill {{ $row->late ? 'app-pill--late' : 'app-pill--due' }}">
+                                    <i class="bi {{ $row->late ? 'bi-exclamation-triangle' : 'bi-geo-alt' }}" aria-hidden="true"></i>
+                                    {{ $row->late ? trans_choice('{1} ETA passed yesterday|[2,*] ETA passed :days days ago', abs($row->days), ['days' => abs($row->days)]) : trans_choice('{0} Arriving today|{1} Arriving tomorrow|[2,*] Arriving in :days days', $row->days, ['days' => $row->days]) }}
+                                </span>
+                            </li>
+                        @endforeach
+                        @foreach($freightBillsMissing as $row)
+                            <li class="app-list__row">
+                                <div class="app-list__main">
+                                    <a href="{{ route('containers.show', $row->container_id) }}#freight" class="app-list__title app-ltr">{{ $row->container_no ?: $row->shipment_number }}</a>
+                                    <div class="app-list__sub">{{ __('The shipping agent\'s freight bill is not recorded.') }}</div>
+                                </div>
+                                <span class="app-pill app-pill--info">{{ \App\Models\Lookup::label('container_status', $row->status) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            </div>
+        @endif
+
         @if($certificates->isNotEmpty())
             {{-- S7 (spec §5.10): SABER product certificates expired or expiring. --}}
             <div class="col-xl-6">

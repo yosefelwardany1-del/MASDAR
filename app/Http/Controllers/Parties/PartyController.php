@@ -9,6 +9,7 @@ use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\PartyContact;
 use App\Models\Payment;
+use App\Models\ProductCertificate;
 use App\Models\ProformaInvoice;
 use App\Models\User;
 use App\Services\Crm\CrmQueries;
@@ -137,6 +138,11 @@ abstract class PartyController extends Controller
         }
         if ($party->is_supplier && $user->can('supplier_orders.view')) {
             $related['supplier_orders'] = $party->supplierOrders()->latest('id')->limit(25)->get();
+        }
+        // S7 2.13: the SABER certificates issued for the factory's items, kept with the factory too.
+        if ($party->is_supplier && $user->can('products.view')) {
+            $related['certificates'] = ProductCertificate::query()->where('supplier_id', $party->id)
+                ->with(['product', 'attachments'])->orderByDesc('id')->limit(50)->get();
         }
         if ($party->is_shipping && $user->can('containers.view')) {
             $related['shipments'] = $party->shipments()->with('containers')->latest('id')->limit(25)->get();

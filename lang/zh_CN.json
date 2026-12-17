@@ -3309,5 +3309,19 @@
     "This container already has its freight bill. Void it first to record another.": "此集装箱已有运费账单。请先作废再登记新的。",
     "This freight bill is already voided.": "此运费账单已作废。",
     "Void the bill": "作废账单",
-    "Waiting for accounting": "等待会计处理"
+    "Waiting for accounting": "等待会计处理",
+    "Bill of lading": "提单",
+    "Certificates and papers of this container": "本集装箱的证书和单据",
+    "Container documents to prepare": "需要准备的集装箱单据",
+    "Filed": "已存档",
+    "Missing": "缺失",
+    "Not filed yet": "尚未存档",
+    "Not recorded yet": "尚未登记",
+    "Open the file": "打开文件",
+    "PC": "PC",
+    "Release documents": "清关放行单据",
+    "Release documents not filed": "清关放行单据未存档",
+    "The shipping agent's freight bill is not recorded.": "货代的运费账单尚未登记。",
+    "{1} One container arrives soon without its release documents.|[2,*] :count containers arrive soon without their release documents.": "{1} 一个集装箱即将到港，清关放行单据尚未准备。|[2,*] :count 个集装箱即将到港，清关放行单据尚未准备。",
+    "{1} One container on board has no freight bill yet.|[2,*] :count containers on board have no freight bill yet.": "{1} 一个已装船的集装箱还没有运费账单。|[2,*] :count 个已装船的集装箱还没有运费账单。"
 }

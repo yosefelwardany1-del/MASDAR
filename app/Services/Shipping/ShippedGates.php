@@ -141,6 +141,24 @@ final class ShippedGates
     }
 
     /**
+     * S7 2.13: the PCs that cover the container's goods — one row per item that needs a PC and the
+     * factory that made it, with its current certificate (scans loaded) and its state today.
+     */
+    public function certificates(Container $container): Collection
+    {
+        return $this->lines($container)->filter(fn ($line) => $line->needs_pc && $line->product_id)
+            ->unique(fn ($line) => $line->product_id.':'.$line->supplier_id)
+            ->map(function ($line) {
+                ['state' => $state, 'certificate' => $certificate] = $this->certificates->stateFor((int) $line->product_id, $line->supplier_id ? (int) $line->supplier_id : null);
+
+                return (object) [
+                    'product_id' => (int) $line->product_id, 'item' => trim($line->product_code.' '.$line->description),
+                    'supplier_name' => $line->supplier_name, 'state' => $state, 'certificate' => $certificate?->load('attachments'),
+                ];
+            })->values();
+    }
+
+    /**
      * The container's goods per PI line (all clients): price, HS code, whether it needs a PC and
      * the factory, for the SC check.
      */

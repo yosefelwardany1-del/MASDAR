@@ -401,6 +401,10 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   attached), posted from the accounting queue by `PostingService::postFreightBill` (source `container_freight_bill`, counted in
   `ProfitQueries::containerCosts`); voided only once its entry is reversed (trigger). `ShippedGates::invoice` holds the client's
   container invoice (`containers.invoice`) until the bill is in; commission invoices need `commission_base` (Q-T7).
+- **Release documents and the container's papers** (S7 2.13, read-only): `AttentionQueries::releaseDocuments` (arriving within
+  `eta_warning_days` or late, not released, no attachment of kind `release_documents`; `Container::attachmentKinds`) and
+  `freightBillsMissing` (on board, no live bill, not EXW-only) feed the home page and `masdar:daily-alerts`.
+  `ShippedGates::certificates` gives the PC per item and factory for the container's Documents section (`containers/_documents`).
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the

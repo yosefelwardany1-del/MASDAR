@@ -3309,5 +3309,19 @@
     "This container already has its freight bill. Void it first to record another.": "لهذه الحاوية فاتورة شحن بالفعل. ألغِها أولاً لتسجيل أخرى.",
     "This freight bill is already voided.": "فاتورة الشحن هذه ملغاة بالفعل.",
     "Void the bill": "ألغِ الفاتورة",
-    "Waiting for accounting": "بانتظار الحسابات"
+    "Waiting for accounting": "بانتظار الحسابات",
+    "Bill of lading": "بوليصة الشحن",
+    "Certificates and papers of this container": "شهادات هذه الحاوية ومستنداتها",
+    "Container documents to prepare": "مستندات حاويات يجب تجهيزها",
+    "Filed": "محفوظ",
+    "Missing": "غير موجودة",
+    "Not filed yet": "لم يُحفظ بعد",
+    "Not recorded yet": "لم يُسجَّل بعد",
+    "Open the file": "فتح الملف",
+    "PC": "PC",
+    "Release documents": "وثائق الإفراج",
+    "Release documents not filed": "وثائق الإفراج غير محفوظة",
+    "The shipping agent's freight bill is not recorded.": "فاتورة الشحن من وكيل الشحن غير مسجَّلة.",
+    "{1} One container arrives soon without its release documents.|[2,*] :count containers arrive soon without their release documents.": "{1} حاوية واحدة تصل قريبًا دون وثائق الإفراج.|[2,*] :count حاويات تصل قريبًا دون وثائق الإفراج.",
+    "{1} One container on board has no freight bill yet.|[2,*] :count containers on board have no freight bill yet.": "{1} حاوية واحدة على متن السفينة بلا فاتورة شحن بعد.|[2,*] :count حاويات على متن السفينة بلا فاتورة شحن بعد."
 }

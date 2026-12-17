@@ -534,13 +534,17 @@
     </x-section>
 @endif
 
+@include('containers._documents')
+
 @include('containers._sc')
 
 @include('containers._freight')
 
 @include('supplier-orders._expenses', ['expenses' => $expenses, 'fixedContainer' => $container, 'orderOptions' => $expenseOrders])
 
+<div id="files">
 @include('partials.attachments', ['attachable' => $container, 'type' => 'containers'])
+</div>
 <p class="app-fu-sub mt-2">{{ __('Attach the B/L, the packing list, the commercial invoice, the certificate of origin and loading photos here.') }}</p>
 @endsection
 

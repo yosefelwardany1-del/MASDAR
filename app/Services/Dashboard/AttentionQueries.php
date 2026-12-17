@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\Models\BusinessSetting;
+use App\Models\Container;
 use App\Services\Claims\NoteQueries;
 use App\Services\Finance\PaymentQueries;
 use App\Services\Hr\LeaveQueries;
@@ -87,6 +88,71 @@ class AttentionQueries
             ORDER BY s.eta, c.id
             LIMIT ?
         SQL, [$today, $today, $warn, $accountManagerId, $accountManagerId, $limit]));
+    }
+
+    /**
+     * S7 2.13: containers with goods in them, arriving within the warning days or past their ETA and
+     * not yet released, whose release documents are not filed (no attachment of kind
+     * release_documents): staff prepare them before the container arrives. Each row: container_id,
+     * container_no, shipment_number, eta, status, late, days.
+     */
+    public function releaseDocuments(?int $accountManagerId = null, int $limit = 50): Collection
+    {
+        $today = Carbon::today()->toDateString();
+        $warn = Carbon::today()->addDays(BusinessSetting::current()->eta_warning_days)->toDateString();
+        $morph = (new Container)->getMorphClass();
+
+        return collect(DB::select(<<<'SQL'
+            SELECT c.id AS container_id, c.container_no, s.number AS shipment_number, s.eta,
+                   last.status, s.eta < CAST(? AS date) AS late, (s.eta - CAST(? AS date)) AS days
+            FROM containers c
+            JOIN shipments s ON s.id = c.shipment_id
+            LEFT JOIN LATERAL (
+                SELECT e.status FROM container_events e WHERE e.container_id = c.id ORDER BY e.id DESC LIMIT 1
+            ) last ON true
+            LEFT JOIN lookups st ON st.list = 'container_status' AND st.code = last.status
+            WHERE s.eta IS NOT NULL AND s.eta <= CAST(? AS date)
+              AND COALESCE(st.sort, 0) < COALESCE((SELECT sort FROM lookups WHERE list = 'container_status' AND code = 'released'), 2147483647)
+              AND EXISTS (SELECT 1 FROM container_loads cl WHERE cl.container_id = c.id GROUP BY cl.container_id HAVING SUM(cl.cartons) > 0)
+              AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.attachable_type = ? AND a.attachable_id = c.id AND a.kind = 'release_documents')
+              AND (CAST(? AS bigint) IS NULL OR EXISTS (
+                    SELECT 1 FROM container_loads cl
+                    JOIN supplier_order_lines sol ON sol.id = cl.supplier_order_line_id
+                    JOIN pi_lines pl ON pl.id = sol.pi_line_id
+                    JOIN proforma_invoices pi ON pi.id = pl.proforma_invoice_id
+                    JOIN parties p ON p.id = pi.client_id
+                    WHERE cl.container_id = c.id AND p.account_manager_id = CAST(? AS bigint)))
+            ORDER BY s.eta, c.id
+            LIMIT ?
+        SQL, [$today, $today, $warn, $morph, $accountManagerId, $accountManagerId, $limit]));
+    }
+
+    /**
+     * S7 2.12: containers on board or further whose shipping agent's freight bill is not recorded, so
+     * their invoice to the client waits (not those holding only EXW goods: the client carries them).
+     * Each row: container_id, container_no, shipment_number, status.
+     */
+    public function freightBillsMissing(int $limit = 50): Collection
+    {
+        return collect(DB::select(<<<'SQL'
+            SELECT c.id AS container_id, c.container_no, s.number AS shipment_number, last.status
+            FROM containers c
+            JOIN shipments s ON s.id = c.shipment_id
+            JOIN LATERAL (
+                SELECT e.status FROM container_events e WHERE e.container_id = c.id ORDER BY e.id DESC LIMIT 1
+            ) last ON true
+            JOIN lookups st ON st.list = 'container_status' AND st.code = last.status
+            WHERE st.sort >= COALESCE((SELECT sort FROM lookups WHERE list = 'container_status' AND code = 'on_board'), 2147483647)
+              AND NOT EXISTS (SELECT 1 FROM container_freight_bills b WHERE b.container_id = c.id AND b.voided_at IS NULL)
+              AND EXISTS (
+                    SELECT 1 FROM container_loads cl
+                    JOIN supplier_order_lines sol ON sol.id = cl.supplier_order_line_id
+                    JOIN pi_lines pl ON pl.id = sol.pi_line_id
+                    JOIN proforma_invoices pi ON pi.id = pl.proforma_invoice_id
+                    WHERE cl.container_id = c.id AND pi.pi_type IS DISTINCT FROM 'EXW')
+            ORDER BY s.number, c.id
+            LIMIT ?
+        SQL, [$limit]));
     }
 
     /**
