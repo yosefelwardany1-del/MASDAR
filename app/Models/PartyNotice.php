@@ -54,6 +54,7 @@ class PartyNotice extends Model
             'goods_loaded' => __('Goods loaded'),
             'freight_request' => __('Freight prices requested'),
             'freight_offers' => __('Freight offers'),
+            'sc_request' => __('SC requested'),
             'payment' => __('Payment'),
             default => $event,
         };

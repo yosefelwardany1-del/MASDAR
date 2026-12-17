@@ -30,6 +30,7 @@ final class Refusal
             str_contains($text, 'service_invoices_check') => __('Check the dates: the due date can\'t be before the invoice date.'),
             str_contains($text, 'reverse its journal entry before voiding it') => __('This document is posted. Reverse its journal entry on the Accounting screen first.'),
             str_contains($text, 'a statement line matches a payment of its account and amount') => __('This payment\'s amount is different from the statement line.'),
+            str_contains($text, 'record its SC before it is on board') => __('The container holds an item that needs a PC: record its SC first.'),
             str_contains($text, 'below zero') => __('There is not enough money in the account for this.'),
             str_contains($text, 'would exceed') => __('This would come to more than the document allows.'),
             str_contains($text, 'is closed') => __('The period of this date is closed. Reopen it or choose another date.'),

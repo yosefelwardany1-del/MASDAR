@@ -12,6 +12,7 @@ use App\Models\SupplierOrderLine;
 use App\Models\User;
 use App\Services\SupplierOrders\OrderStepService;
 use App\Support\Audit\AuditTrail;
+use App\Support\Database\Refusal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class ContainerTrackingService
      * Records a status of $container. Going back along the path is allowed only as a
      * correction naming the event it corrects.
      *
-     * @param  array{status: string, happened_at: string, place?: ?string, note?: ?string, corrects_event_id?: ?int}  $data
+     * @param  array{status: string, happened_at: string, place?: ?string, note?: ?string, corrects_event_id?: ?int, warnings_seen?: bool}  $data
      */
     public function recordStatus(Container $container, array $data, User $by): ContainerEvent
     {
@@ -77,6 +78,12 @@ class ContainerTrackingService
                 throw ValidationException::withMessages(['status' => __('Nothing is loaded in this container yet. Load its goods before marking it :status.', ['status' => Lookup::label('container_status', $status)])]);
             }
         }
+        // S7 2.12: "On board" waits for the SC (when needed) and the proofs of the loading expenses.
+        $gates = app(ShippedGates::class);
+        if ($gates->crossesBoard($container, $status)) {
+            // The screen says whether its warnings were read; a caller without one (an import, the demo) passes them.
+            $gates->onBoard($container)->assert((bool) ($data['warnings_seen'] ?? true));
+        }
 
         try {
             return DB::transaction(function () use ($container, $data, $status, $corrects, $by) {
@@ -103,6 +110,9 @@ class ContainerTrackingService
         } catch (QueryException $e) {
             if ($e->getCode() === '23514') {
                 throw ValidationException::withMessages(['status' => $backwards]);
+            }
+            if ($e->getCode() === 'P0001') {
+                throw ValidationException::withMessages(['status' => Refusal::message($e)]);
             }
             throw $e;
         }

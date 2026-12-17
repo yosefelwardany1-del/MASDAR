@@ -45,11 +45,11 @@ trait ShippingFixtures
             $spec += ['cartons' => 10, 'cbm' => '0.5000', 'kg' => '10.0000', 'price' => '100.0000', 'name' => 'Item '.($i + 1)];
             $piLine = PiLine::factory()->create([
                 'proforma_invoice_id' => $pi->id, 'line_no' => $i + 1,
-                'product_id' => Product::factory()->create(['name' => $spec['name']])->id,
+                'product_id' => Product::factory()->create(['name' => $spec['name']] + ($spec['product'] ?? []))->id,
                 'description' => $spec['name'].' description',
                 'cartons' => $spec['cartons'], 'qty_per_carton' => 12, 'unit_price' => $spec['price'],
                 'cbm_per_carton' => $spec['cbm'], 'kg_per_carton' => $spec['kg'],
-            ]);
+            ] + ($spec['pi'] ?? []));
             $orderLines[] = SupplierOrderLine::factory()->create([
                 'supplier_order_id' => $order->id, 'pi_line_id' => $piLine->id, 'cartons' => $spec['cartons'], 'qty_per_carton' => 12,
             ]);

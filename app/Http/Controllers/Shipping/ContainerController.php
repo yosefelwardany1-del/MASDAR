@@ -11,6 +11,7 @@ use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Setting;
 use App\Models\Shipment;
+use App\Models\ShipmentCertificate;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
@@ -20,6 +21,7 @@ use App\Services\Shipping\ContainerPlanService;
 use App\Services\Shipping\LoadingGates;
 use App\Services\Shipping\NearbyOrders;
 use App\Services\Shipping\ShipmentService;
+use App\Services\Shipping\ShippedGates;
 use App\Services\Shipping\ShippingQueries;
 use App\Services\Workflow\GateResult;
 use App\Support\Access\Visibility;
@@ -79,6 +81,7 @@ class ContainerController extends Controller
         $clientIds = $this->queries->visibleClientIds($user);
         $container->load(['shipment.shippingCompany', 'events.user', 'events.corrects']);
         $row = $this->queries->boardRow($container);
+        $shipped = app(ShippedGates::class);
 
         return view('containers.show', [
             'container' => $container,
@@ -104,6 +107,13 @@ class ContainerController extends Controller
             'expenses' => OperationExpense::query()->where('container_id', $container->id)->with(['supplierOrder', 'payment', 'creator'])->orderByDesc('id')->get(),
             // S7 2.9: FOB orders of factories nearby that may fill the container.
             'nearby' => app(NearbyOrders::class)->for($container, $clientIds),
+            // S7 2.11–2.12: the SC, what asking for it waits for, and what "On board" waits for.
+            'needsSc' => $shipped->needsSc($container),
+            'scs' => ShipmentCertificate::query()->where('container_id', $container->id)->with(['agent', 'creator', 'voider', 'attachments'])->orderByDesc('id')->get(),
+            'scGate' => $shipped->scRequest($container),
+            'boardGate' => $shipped->crossesBoard($container, 'on_board') ? $shipped->onBoard($container) : null,
+            // Certificate agents are suppliers: listed to those who see suppliers.
+            'certificateAgents' => Visibility::canSeeSupplierPrices($user) ? Party::query()->where('is_certificate_agent', true)->where('active', true)->orderBy('name')->get(['id', 'name']) : collect(),
             'expenseOrders' => SupplierOrder::query()->whereIn('id', DB::table('shipment_orders')->where('shipment_id', $container->shipment_id)->select('supplier_order_id'))->orderBy('number')->get(['id', 'number', 'currency']),
         ] + OperationExpenseController::formData($user, 'loading'));
     }

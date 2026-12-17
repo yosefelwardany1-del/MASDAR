@@ -17,7 +17,8 @@ class PossibleHistoryTest extends TestCase
 
     private function record($container, string $status, string $at)
     {
-        return $this->post(route('containers.events.store', $container), ['status' => $status, 'happened_at' => $at]);
+        // S7 2.12: "On board" warns when no loading expense is recorded; these tests read it and go on.
+        return $this->post(route('containers.events.store', $container), ['status' => $status, 'happened_at' => $at, 'warnings_seen' => 1]);
     }
 
     public function test_impossible_sequences_are_refused_with_plain_messages(): void

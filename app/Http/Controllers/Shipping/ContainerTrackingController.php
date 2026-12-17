@@ -26,8 +26,9 @@ class ContainerTrackingController extends Controller
             'place' => 'nullable|string|max:160',
             'note' => 'nullable|string|max:2000',
             'corrects_event_id' => ['nullable', 'integer', Rule::exists('container_events', 'id')->where('container_id', $container->id)],
+            'warnings_seen' => 'nullable|boolean',
         ]);
-        $event = $this->tracking->recordStatus($container, $data, $request->user());
+        $event = $this->tracking->recordStatus($container, ['warnings_seen' => $request->boolean('warnings_seen')] + $data, $request->user());
 
         return redirect()->route('containers.show', $container)->with('success', $event->isCorrection()
             ? __('Status corrected.')

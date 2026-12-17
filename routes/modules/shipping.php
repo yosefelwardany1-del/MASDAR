@@ -3,6 +3,7 @@
 use App\Http\Controllers\Shipping\ContainerController;
 use App\Http\Controllers\Shipping\ContainerTrackingController;
 use App\Http\Controllers\Shipping\FreightRequestController;
+use App\Http\Controllers\Shipping\ShipmentCertificateController;
 use App\Http\Controllers\Shipping\ShipmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,3 +62,12 @@ Route::middleware('can:containers.edit')->group(function () {
     Route::post('freight-requests/{freightRequest}/book', [FreightRequestController::class, 'book'])->whereNumber('freightRequest')->name('freight-requests.book');
     Route::post('freight-requests/{freightRequest}/cancel', [FreightRequestController::class, 'cancel'])->whereNumber('freightRequest')->name('freight-requests.cancel');
 });
+
+// S7 2.11: the container's SABER shipment certificate (SC): asked for from a certificate agent once the
+// goods are matched, recorded with its scan, voided once with a reason.
+Route::post('containers/{container}/sc/request', [ShipmentCertificateController::class, 'request'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.sc.request');
+Route::post('containers/{container}/sc', [ShipmentCertificateController::class, 'store'])
+    ->whereNumber('container')->middleware('can:containers.edit')->name('containers.sc.store');
+Route::post('shipment-certificates/{sc}/void', [ShipmentCertificateController::class, 'void'])
+    ->whereNumber('sc')->middleware('can:containers.edit')->name('containers.sc.void');

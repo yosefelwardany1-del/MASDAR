@@ -98,7 +98,7 @@
 </x-page-header>
 
 {{-- Where it is and when it lands. --}}
-<section class="app-card app-section app-fu-journey mb-3" aria-labelledby="journey-title">
+<section class="app-card app-section app-fu-journey mb-3" aria-labelledby="journey-title" id="journey">
     <div class="app-card__head border-bottom">
         <i class="bi bi-signpost-split" aria-hidden="true"></i>
         <span class="app-section__title" id="journey-title">{{ __('Where the container is') }}</span>
@@ -186,6 +186,10 @@
                             <div class="form-text" id="ev-help">{{ __('A status only moves forward. To go back, choose the event this one corrects.') }}</div>
                         </div>
                     </div>
+                    @if($boardGate && ! $boardGate->isClear())
+                        {{-- S7 2.12: what "On board" waits for, shown before it is chosen. --}}
+                        <x-gate :result="$boardGate" go-on="board" class="mt-3" />
+                    @endif
                     <button class="btn btn-primary mt-3"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ __('Record status') }}</button>
                 </form>
             @endcan
@@ -328,7 +332,7 @@
 @endif
 
 {{-- What is inside, net of unloads, and the load form. --}}
-<x-section :title="__('Loaded in this container')" icon="boxes" flush class="mb-3"
+<x-section :title="__('Loaded in this container')" icon="boxes" flush class="mb-3" id="contents"
            :subtitle="trans_choice('{0} Nothing loaded yet|{1} :count line|[2,*] :count lines', $contents->count(), ['count' => $contents->count()])">
     @error('supplier_order_line_id')<div class="alert alert-danger m-3 mb-0" role="alert">{{ $message }}</div>@enderror
     @error('cartons')<div class="alert alert-danger m-3 mb-0" role="alert">{{ $message }}</div>@enderror
@@ -529,6 +533,8 @@
         @error('kind')<div class="text-danger small p-2">{{ $message }}</div>@enderror
     </x-section>
 @endif
+
+@include('containers._sc')
 
 @include('supplier-orders._expenses', ['expenses' => $expenses, 'fixedContainer' => $container, 'orderOptions' => $expenseOrders])
 

@@ -391,6 +391,11 @@ Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, sli
   (`load_from = factory`) booked on its shipment and the warehouses of the others; open FOB orders not booked on any
   shipment, of factories within `fob_nearby_km` (parties.latitude/longitude, warehouse list meta) or in the same city,
   are suggested with whether they fit what is left (capacity less the larger of the plan and what is loaded).
+- **Shipment certificate** (`Shipping\ShipmentCertificateService`, writer of shipment_certificates; `ShippedGates` read-only): a
+  container holding a PI line marked `needs_pc` (SQL `container_needs_sc`) takes one SC; asking an agent for it (notice `sc_request`)
+  waits for every item to be priced, with its HS code and a valid PC for its factory; "On board" waits for the SC (trigger
+  `container_events_sc_guard`, checked when the status first reaches it) and the proofs of office-paid loading expenses. A caller of
+  `ContainerTrackingService::recordStatus` without a screen passes its warnings; the screen sends `warnings_seen`.
 - **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
   debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
   steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the
