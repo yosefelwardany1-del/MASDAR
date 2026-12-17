@@ -33,7 +33,7 @@
             @break
         @case('supplier_orders')
             @php $link = RouteFacade::has('supplier-orders.show'); @endphp
-            <x-section :title="__('Supplier orders')" icon="kanban" flush class="mb-3">
+            <x-section :title="__('Order contracts')" icon="kanban" flush class="mb-3">
                 @if($rows->isEmpty())
                     <div class="app-panel-empty app-panel-empty--muted"><i class="bi bi-kanban" aria-hidden="true"></i>{{ __('None yet.') }}</div>
                 @else
@@ -47,6 +47,39 @@
                                     <td><span class="app-pill">{{ __(ucfirst($order->status)) }}</span></td>
                                     <td>{{ $order->currency }}</td>
                                     <td class="app-num">{{ $order->delivery_date?->format('Y-m-d') ?? '—' }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </x-section>
+            @break
+        @case('certificates')
+            {{-- S7 2.13: the PCs issued for this factory's items; the item's page keeps them all. --}}
+            <x-section :title="__('SABER product certificates (PC)')" icon="patch-check-fill" flush class="mb-3">
+                @if($rows->isEmpty())
+                    <div class="app-panel-empty app-panel-empty--muted"><i class="bi bi-patch-check" aria-hidden="true"></i>{{ __('None yet.') }}</div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead><tr><th scope="col">{{ __('Item') }}</th><th scope="col">{{ __('Number') }}</th><th scope="col">{{ __('Expires') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col"></th></tr></thead>
+                            <tbody>
+                            @foreach($rows as $certificate)
+                                <tr>
+                                    <td><a href="{{ route('products.show', $certificate->product_id) }}#certificates"><bdi>{{ $certificate->product?->code }} {{ $certificate->product?->name }}</bdi></a></td>
+                                    <td class="app-num" dir="ltr">{{ $certificate->number }}</td>
+                                    <td class="app-num">{{ $certificate->expires_on->toDateString() }}</td>
+                                    <td>
+                                        @if($certificate->voided_at)<x-status tone="skip">{{ __('Voided') }}</x-status>
+                                        @elseif($certificate->expires_on->lt(today()))<x-status tone="late">{{ __('Expired') }}</x-status>
+                                        @else<x-status tone="done">{{ __('Valid') }}</x-status>@endif
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        @foreach($certificate->attachments as $scan)
+                                            <a href="{{ route('attachments.download', $scan) }}" class="btn btn-sm btn-light" title="{{ __('Open the scan') }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i><span class="visually-hidden">{{ __('Open the scan') }}</span></a>
+                                        @endforeach
+                                    </td>
                                 </tr>
                             @endforeach
                             </tbody>

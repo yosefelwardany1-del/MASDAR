@@ -34,7 +34,7 @@ class MasdarReferenceSeeder extends Seeder
         'container_type' => [
             ['20GP', "20' standard", 'حاوية 20 قدم', '20尺普柜', ['cbm' => 28, 'max_kg' => 21700]],
             ['40GP', "40' standard", 'حاوية 40 قدم', '40尺普柜', ['cbm' => 58, 'max_kg' => 26500]],
-            ['40HQ', "40' high cube", 'حاوية 40 قدم عالية', '40尺高柜', ['cbm' => 68, 'max_kg' => 26500]],
+            ['40HQ', "40' high cube", 'حاوية 40 قدم عالية', '40尺高柜', ['cbm' => 68, 'max_kg' => 28000]],
             ['LCL', 'Shared container (LCL)', 'شحن جزئي (LCL)', '拼箱'],
         ],
         // The order IS the path a container moves along (I8): keep it in the order things happen.
@@ -116,6 +116,12 @@ class MasdarReferenceSeeder extends Seeder
             ['national_id', 'National ID card', 'البطاقة الشخصية', '身份证'], ['contract', 'Labour contract', 'عقد العمل', '劳动合同'],
             ['health_check', 'Health check', 'الفحص الطبي', '体检'], ['other', 'Other', 'أخرى', '其他'],
         ],
+        // The PI's types (S5 1.3; the 2026-11-23 meeting named these three). Editable.
+        'pi_type' => [
+            ['EXW', 'EXW — Ex works', 'EXW — تسليم أرض المصنع', 'EXW — 工厂交货'],
+            ['FOB', 'FOB — Free on board', 'FOB — التسليم على ظهر السفينة', 'FOB — 船上交货'],
+            ['CIF', 'CIF — Cost, insurance and freight', 'CIF — التكلفة والتأمين والشحن', 'CIF — 成本、保险加运费'],
+        ],
         // days_per_year: blank = not counted; paid: 0 = unpaid (payroll deducts the days).
         'leave_type' => [
             ['annual', 'Annual leave', 'إجازة سنوية', '年假', ['days_per_year' => 5, 'paid' => 1]],
@@ -138,6 +144,14 @@ class MasdarReferenceSeeder extends Seeder
             ['other', 'Other', 'أخرى', '其他', ['account' => '6599']],
         ],
         // What MASDAR charges besides goods (spec §5.8); meta account: the income account a line is credited to.
+        // S7 2.6, 3.3: money spent at a receipt or a loading, with who paid it.
+        'operation_expense' => [
+            ['delivery', 'Delivery to the warehouse', 'التوصيل إلى المستودع', '送货到仓库'],
+            ['packing', 'Packing', 'التغليف', '包装'],
+            ['labels', 'Labels and stickers', 'الملصقات', '标签及贴纸'],
+            ['labour', 'Labour', 'أجور العمال', '人工费'],
+            ['other', 'Other', 'أخرى', '其他'],
+        ],
         'service_income' => [
             ['commission', 'Sourcing commission', 'عمولة التوريد', '采购佣金', ['account' => '4201']],
             ['inspection', 'Inspection and quality control', 'الفحص ومراقبة الجودة', '验货及质检', ['account' => '4301']],
@@ -241,6 +255,7 @@ class MasdarReferenceSeeder extends Seeder
         ['52', 'Freight and port charges', 'الشحن ورسوم الموانئ', '运费及港杂费', 'expense', '5', null],
         ['5201', 'Freight and port charges', 'الشحن ورسوم الموانئ', '运费及港杂费', 'expense', '52', null],
         ['5202', 'Trucking to port', 'النقل إلى الميناء', '拖车费', 'expense', '52', null],
+        ['5203', 'Receipt and loading costs', 'مصاريف الاستلام والتحميل', '收货及装柜费用', 'expense', '52', null],
         ['53', 'Inspection, labels and packaging', 'الفحص والملصقات والتغليف', '验货、标签及包装', 'expense', '5', null],
         ['5301', 'Inspection', 'الفحص', '验货费', 'expense', '53', null],
         ['5302', 'Labels and packaging', 'الملصقات والتغليف', '标签及包装', 'expense', '53', null],
@@ -301,6 +316,8 @@ class MasdarReferenceSeeder extends Seeder
         'claim_payment' => ['2405', null, 'An approved expense claim paid back to the claimant.'],
         'depreciation' => ['6601', '1802', 'A month\'s depreciation of the fixed assets.'],
         'opening_balance' => [null, '3901', 'Opening balances: the other side of each balance brought in.'],
+        // S7 2.6: delivery, packing, labels at a receipt or a loading, paid by the supplier: owed to them.
+        'operation_expense' => ['5203', '2201', 'Delivery, packing, labels or labour at a receipt or a loading paid by the supplier: MASDAR owes it to them.'],
         'service_invoice' => ['1401', null, 'A service invoice to a client (commission, inspection, freight recharged): each line credits its kind\'s income account.'],
     ];
 
@@ -309,10 +326,16 @@ class MasdarReferenceSeeder extends Seeder
         DB::transaction(function () {
             foreach (self::LOOKUPS as $list => $rows) {
                 foreach ($rows as $i => $row) {
-                    Lookup::firstOrCreate(['list' => $list, 'code' => $row[0]], [
+                    $lookup = Lookup::firstOrCreate(['list' => $list, 'code' => $row[0]], [
                         'name' => $row[1], 'name_ar' => $row[2], 'name_zh' => $row[3],
                         'meta' => $row[4] ?? [], 'sort' => ($i + 1) * 10, 'active' => true,
                     ]);
+                    // B12: an entry made before a flag existed (e.g. client stages before "follows the
+                    // documents") gets the flags it lacks; a flag already there — an editor's — is kept.
+                    $missing = array_diff_key($row[4] ?? [], (array) ($lookup->meta ?? []));
+                    if (! $lookup->wasRecentlyCreated && $missing !== []) {
+                        $lookup->forceFill(['meta' => (array) ($lookup->meta ?? []) + $missing])->save();
+                    }
                 }
             }
 

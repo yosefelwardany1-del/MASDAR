@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Sourcing;
 
 use App\Http\Controllers\Controller;
+use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Product;
+use App\Models\ProformaInvoice;
 use App\Models\Quotation;
 use App\Models\SourcingRequest;
 use App\Models\SupplierQuote;
@@ -14,6 +16,8 @@ use App\Services\Accounting\Ledger;
 use App\Services\Sourcing\SourcingService;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Factory quotes (spec §5.8): sourcing requests, the quotes gathered for each compared side by
@@ -54,7 +58,7 @@ class SourcingController extends Controller
     public function show(Request $request, SourcingRequest $sourcing)
     {
         $this->assertSees($request);
-        $sourcing->load(['quotes.supplier', 'client', 'product', 'creator', 'quotationLine.quotation', 'attachments.uploader']);
+        $sourcing->load(['quotes.supplier', 'client', 'product', 'creator', 'quotationLine.quotation', 'piLine.proformaInvoice', 'attachments.uploader']);
         $book = $this->ledger->bookCurrency();
         $rates = $this->ledger->latestRates();
         $inBook = function (SupplierQuote $q) use ($book, $rates): ?string {
@@ -73,7 +77,16 @@ class SourcingController extends Controller
 
         return view('sourcing.show', $this->formData($request) + [
             'sourcing' => $sourcing, 'quotes' => $quotes, 'cheapest' => $cheapest, 'book' => $book, 'targetInBook' => $target,
-            'quotations' => $sourcing->status === 'chosen' && ! $sourcing->quotation_line_id
+            // FQ → PI (the 2026-11-23 meeting): the client's draft PIs, the rates for the price preview.
+            'draftPis' => $sourcing->status === 'chosen' && ! $sourcing->quotation_line_id && ! $sourcing->pi_line_id
+                ? ProformaInvoice::query()->where('status', 'draft')->when($sourcing->client_id, fn ($q, $id) => $q->where('client_id', $id))
+                    ->whereHas('client', fn ($q) => Visibility::scopeClients($q, $request->user()))->with('client')->orderByDesc('id')->limit(100)->get()
+                : collect(),
+            'pricingRates' => $rates + [$book => '1'],
+            'defaultMargin' => BusinessSetting::current()->default_margin_percent,
+            'piCurrency' => BusinessSetting::current()->pi_currency,
+            'clients' => $sourcing->client_id ? collect() : Party::query()->clients()->visibleTo($request->user())->where('active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'quotations' => $sourcing->status === 'chosen' && ! $sourcing->quotation_line_id && ! $sourcing->pi_line_id
                 ? Quotation::query()->where('status', 'draft')->when($sourcing->client_id, fn ($q, $id) => $q->where('client_id', $id))
                     ->whereHas('client', fn ($q) => Visibility::scopeClients($q, $request->user()))->with('client')->orderByDesc('id')->limit(100)->get()
                 : collect(),
@@ -140,6 +153,29 @@ class SourcingController extends Controller
         $this->service->toQuotation($sourcing, $quotation, $data['unit_price'], $request->user());
 
         return redirect()->route('quotations.show', $quotation)->with('success', __('Line added from :number.', ['number' => $sourcing->number]));
+    }
+
+    /** The 2026-11-23 meeting: the chosen quote becomes a PI line, priced with MASDAR's margin and costs. */
+    public function toPi(Request $request, SourcingRequest $sourcing)
+    {
+        $this->assertSees($request);
+        $data = $request->validate([
+            'proforma_invoice_id' => ['nullable', 'integer'],
+            'client_id' => ['nullable', 'integer'],
+            'pi_type' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('pi_type')))],
+            'cartons' => ['required', 'string', 'max:20'],
+            'margin_percent' => ['required', 'string', 'max:10'],
+            'extra_per_unit' => ['nullable', 'string', 'max:20'],
+        ]);
+        foreach (['proforma_invoice_id' => ProformaInvoice::query()->whereKey($data['proforma_invoice_id'] ?? 0)->value('client_id'), 'client_id' => $data['client_id'] ?? null] as $field => $clientId) {
+            if ($clientId !== null && ! Party::query()->clients()->visibleTo($request->user())->whereKey($clientId)->exists()) {
+                throw ValidationException::withMessages([$field => __('Choose a client you look after.')]);
+            }
+        }
+        $line = $this->service->toPi($sourcing, $data, $request->user());
+
+        return redirect()->to(route('proforma-invoices.show', $line->proforma_invoice_id).'#lines')
+            ->with('success', __('Line :n added to the PI from :number.', ['n' => $line->line_no, 'number' => $sourcing->number]));
     }
 
     private function assertSees(Request $request): void

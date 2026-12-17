@@ -33,9 +33,10 @@ class CancelledOrderLinesTest extends TestCase
     {
         parent::setUp();
         $this->manager = User::factory()->create()->assignRole(Roles::MANAGER);
-        $this->pi = ProformaInvoice::factory()->create();
+        $this->pi = ProformaInvoice::factory()->create(['deposit_percent' => 0]);
         PiLine::factory()->create(['proforma_invoice_id' => $this->pi->id, 'line_no' => 1]);
         $this->pi->update(['status' => 'issued', 'issued_at' => now(), 'issued_by' => $this->manager->id]);
+        $this->pi->update(['status' => 'confirmed', 'confirmed_at' => now()]);
     }
 
     private function orderFrom(Party $factory)
@@ -61,9 +62,10 @@ class CancelledOrderLinesTest extends TestCase
         $this->assertSame($first->lines()->first()->pi_line_id, $second->lines()->first()->pi_line_id);
 
         try {
-            $orders->reopen($first->fresh(), $this->manager);
+            $orders->reopen($first->fresh(), $this->manager, 'Factory can make it after all');
             $this->fail('reopening must be refused: the line is ordered elsewhere');
         } catch (ValidationException $e) {
+            $this->assertArrayHasKey('status', $e->errors());
             $this->assertSame('cancelled', $first->fresh()->status, 'nothing changed');
         }
     }
@@ -74,7 +76,7 @@ class CancelledOrderLinesTest extends TestCase
         $order = $this->orderFrom(Party::factory()->supplier()->create());
         $orders->cancel($order, $this->manager, 'Client paused the order');
 
-        $orders->reopen($order->fresh(), $this->manager);
+        $orders->reopen($order->fresh(), $this->manager, 'Client resumed the order');
 
         $this->assertSame('open', $order->fresh()->status);
         $this->assertNull($order->lines()->first()->released_at);

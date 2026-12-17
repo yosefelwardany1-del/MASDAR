@@ -4,18 +4,21 @@ namespace App\Services\Sourcing;
 
 use App\Models\Lookup;
 use App\Models\Party;
+use App\Models\PiLine;
 use App\Models\Product;
+use App\Models\ProformaInvoice;
 use App\Models\Quotation;
 use App\Models\QuotationLine;
 use App\Models\SourcingRequest;
 use App\Models\SupplierQuote;
 use App\Models\User;
-use App\Services\Claims\ClaimService;
 use App\Services\Hr\Money;
 use App\Services\Numbering\NumberingService;
+use App\Services\ProformaInvoices\ProformaInvoiceService;
 use App\Services\Quotations\QuotationService;
 use App\Support\Access\Visibility;
 use App\Support\Audit\AuditTrail;
+use App\Support\Database\Refusal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SourcingService
 {
-    public function __construct(private NumberingService $numbers, private QuotationService $quotations) {}
+    public function __construct(private NumberingService $numbers, private QuotationService $quotations, private ProformaInvoiceService $pis, private PiPricing $pricing) {}
 
     /** @param array<string, mixed> $data description, product_id?, client_id?, unit?, quantity?, target_price?, target_currency?, needed_by?, notes? */
     public function create(array $data, User $by): SourcingRequest
@@ -193,6 +196,78 @@ class SourcingService
         });
     }
 
+    /**
+     * The 2026-11-23 meeting: the chosen factory quote becomes a PI line — the factory's price in the
+     * PI's currency plus MASDAR's margin plus any other cost per unit. It goes on a draft PI of the
+     * request's client, or on a new one of the type chosen. The factory and its price stay on the line
+     * (never printed); ProformaInvoiceService adds it, so the PI's rules hold.
+     *
+     * @param  array<string, mixed>  $data  proforma_invoice_id (or client_id + pi_type for a new PI), cartons, margin_percent, extra_per_unit
+     */
+    public function toPi(SourcingRequest $request, array $data, User $by): PiLine
+    {
+        $this->authorize($by);
+        $request = SourcingRequest::query()->with(['chosenQuote', 'product'])->findOrFail($request->id);
+        $quote = $request->chosenQuote;
+        if (! $quote || $request->status !== 'chosen') {
+            throw ValidationException::withMessages(['request' => __('Choose a factory\'s quote first.')]);
+        }
+        if ($request->quotation_line_id !== null || $request->pi_line_id !== null) {
+            throw ValidationException::withMessages(['request' => __('This request is already on a quotation or a PI.')]);
+        }
+
+        $errors = [];
+        $margin = trim((string) ($data['margin_percent'] ?? ''));
+        if (! preg_match('/^\d{1,4}(\.\d{1,2})?$/', $margin)) {
+            $errors['margin_percent'] = __('Enter MASDAR\'s margin in %, e.g. 15.');
+        }
+        $extra = trim((string) ($data['extra_per_unit'] ?? '')) ?: '0';
+        if (! preg_match('/^\d{1,10}(\.\d{1,4})?$/', $extra)) {
+            $errors['extra_per_unit'] = __('Enter the other costs per unit as a number, or leave it empty.');
+        }
+        $cartons = trim((string) ($data['cartons'] ?? ''));
+        if (! preg_match('/^\d{1,10}(\.\d{1,4})?$/', $cartons) || bccomp($cartons, '0', 4) <= 0) {
+            $errors['cartons'] = __('Enter how many cartons the client orders.');
+        }
+        $pi = filled($data['proforma_invoice_id'] ?? null) ? ProformaInvoice::query()->find((int) $data['proforma_invoice_id']) : null;
+        if (filled($data['proforma_invoice_id'] ?? null) && (! $pi || ! $pi->isDraft())) {
+            $errors['proforma_invoice_id'] = __('Choose a draft PI.');
+        } elseif ($pi && $request->client_id !== null && $pi->client_id !== $request->client_id) {
+            $errors['proforma_invoice_id'] = __('Choose a PI of the request\'s client.');
+        }
+        $clientId = $pi?->client_id ?? $request->client_id ?? (filled($data['client_id'] ?? null) ? (int) $data['client_id'] : null);
+        if (! $pi && $clientId === null) {
+            $errors['client_id'] = __('Choose the client the PI is for.');
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return DB::transaction(function () use ($request, $quote, $pi, $clientId, $data, $margin, $extra, $cartons, $by) {
+            $pi ??= $this->pis->createDraft(['client_id' => $clientId, 'pi_type' => $data['pi_type'] ?? null,
+                'notes' => 'From factory quote request '.$request->number.'.'], $by);
+            $price = $this->pricing->price((string) $quote->unit_price, $quote->currency, $pi->currency, $margin, $extra);
+            $line = $this->pis->addLine($pi, array_filter([
+                'product_id' => $request->product_id,
+                'description' => $request->description,
+                'unit' => $request->unit ?: $request->product?->unit,
+                'cartons' => $cartons,
+                'qty_per_carton' => $quote->qty_per_carton !== null ? (string) $quote->qty_per_carton : null,
+                'unit_price' => $price['price'],
+                'cbm_per_carton' => $quote->cbm_per_carton !== null ? (string) $quote->cbm_per_carton : null,
+                'kg_per_carton' => $quote->kg_per_carton !== null ? (string) $quote->kg_per_carton : null,
+                'supplier_id' => $quote->supplier_id,
+                'supplier_price' => (string) $quote->unit_price,
+                'supplier_currency' => $quote->currency,
+            ], fn ($v) => $v !== null && $v !== ''), $by);
+            SourcingRequest::query()->whereKey($request->id)->update(['pi_line_id' => $line->id]);
+            AuditTrail::record('priced', $request, [], ['pi' => $pi->pi_number, 'line' => $line->line_no, 'factory_price' => (string) $quote->unit_price.' '.$quote->currency,
+                'rate' => $price['rate'], 'margin_percent' => $margin, 'extra_per_unit' => $price['extra'], 'unit_price' => $price['price'].' '.$pi->currency]);
+
+            return $line;
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private function values(array $data, User $by): array
@@ -306,7 +381,7 @@ class SourcingService
             return DB::transaction($write);
         } catch (QueryException $e) {
             if (in_array($e->getCode(), ['23514', '23001', 'P0001'], true)) {
-                throw ValidationException::withMessages(['request' => __('The database refused this change: :reason', ['reason' => ClaimService::reason($e)])]);
+                throw ValidationException::withMessages(['request' => Refusal::message($e)]);
             }
             throw $e;
         }

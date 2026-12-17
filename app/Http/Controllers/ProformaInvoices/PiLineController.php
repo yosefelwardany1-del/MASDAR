@@ -91,6 +91,12 @@ class PiLineController extends Controller
             'cbm_per_carton' => ['nullable', ...$amount],
             'kg_per_carton' => ['nullable', ...$amount],
         ];
+        // What the item needs (S7 2.3): changed on an existing line; a new line takes the item's.
+        if (! $creating) {
+            foreach (ProformaInvoiceService::REQUIREMENTS as $flag) {
+                $rules[$flag] = ['boolean'];
+            }
+        }
         if (Visibility::canSeeSupplierPrices($request->user())) {
             $rules += [
                 'supplier_id' => ['nullable', 'integer', Rule::exists('parties', 'id')->where('is_supplier', true)],

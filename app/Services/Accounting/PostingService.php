@@ -4,11 +4,13 @@ namespace App\Services\Accounting;
 
 use App\Models\Account;
 use App\Models\Container;
+use App\Models\ContainerFreightBill;
 use App\Models\ExpenseClaim;
 use App\Models\FixedAsset;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\PayrollRun;
@@ -60,6 +62,11 @@ class PostingService
 
     public const SOURCE_SERVICE_INVOICE = 'service_invoice';
 
+    public const SOURCE_OPERATION_EXPENSE = 'operation_expense';
+
+    /** S7 2.12: a container's freight bill from its shipping agent. */
+    public const SOURCE_FREIGHT_BILL = 'container_freight_bill';
+
     /**
      * The sides of each posting rule that the rule sets. For payments the other side is the
      * money account's own ledger account; events not listed here set both sides.
@@ -96,7 +103,7 @@ class PostingService
         'shipping_bill' => 'Shipping bill',
         'client_receipt' => 'Client receipt',
         'supplier_payment' => 'Supplier payment',
-        'shipping_payment' => 'Shipping company payment',
+        'shipping_payment' => 'Shipping agent payment',
         'expense' => 'Expense',
         'other_in' => 'Other money in',
         'other_out' => 'Other money out',
@@ -320,7 +327,7 @@ class PostingService
 
         $date = $on ?: ($pi->confirmed_at?->timezone(config('app.timezone'))->toDateString() ?? now()->toDateString());
         $rate = $this->ledger->rateOn($pi->currency, $date);
-        $book = Decimal::mul($total, $rate);
+        $book = $this->book($total, $rate);
         $memo = $pi->reference();
 
         return $this->postNew([
@@ -344,33 +351,33 @@ class PostingService
         $order = SupplierOrder::query()->with('supplier')->findOrFail($order->id);
 
         if ($order->status === 'cancelled') {
-            throw new AccountingException(__('Supplier order :number is cancelled; it is not billed.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number is cancelled; it is not billed.', ['number' => $order->number]));
         }
         if (! DB::table('supplier_order_lines')->where('supplier_order_id', $order->id)->exists()) {
-            throw new AccountingException(__('Supplier order :number has no lines to bill.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number has no lines to bill.', ['number' => $order->number]));
         }
         if (! $this->isFullyReceived($order)) {
-            throw new AccountingException(__('Supplier order :number is not fully received yet; it is billed once every line is received.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number is not fully received yet; it is billed once every line is received.', ['number' => $order->number]));
         }
         if ($posted = $this->ledger->postingOf(self::SOURCE_SUPPLIER_ORDER, $order->id, 'supplier_bill')) {
-            throw new AccountingException(__('Supplier order :number is already billed (:entry).', ['number' => $order->number, 'entry' => $posted->number]));
+            throw new AccountingException(__('Order contract :number is already billed (:entry).', ['number' => $order->number, 'entry' => $posted->number]));
         }
 
         $total = (string) DB::table('supplier_order_lines')->where('supplier_order_id', $order->id)->selectRaw('COALESCE(SUM(amount), 0) AS total')->value('total');
         if (! Decimal::isPositive($total)) {
-            throw new AccountingException(__('Supplier order :number has no amount to bill.', ['number' => $order->number]));
+            throw new AccountingException(__('Order contract :number has no amount to bill.', ['number' => $order->number]));
         }
 
         $date = $on ?: ((string) DB::table('goods_receipts as g')->join('supplier_order_lines as l', 'l.id', '=', 'g.supplier_order_line_id')
             ->where('l.supplier_order_id', $order->id)->max('g.received_on') ?: now()->toDateString());
         $date = substr($date, 0, 10);
         $rate = $this->ledger->rateOn($order->currency, $date);
-        $book = Decimal::mul($total, $rate);
+        $book = $this->book($total, $rate);
 
         return $this->postNew([
             'entry_date' => $date, 'event' => 'supplier_bill',
             'source_type' => self::SOURCE_SUPPLIER_ORDER, 'source_id' => $order->id,
-            'description' => $this->stored('Bill of supplier order :number from :supplier', ['number' => $order->number, 'supplier' => $order->supplier?->name]),
+            'description' => $this->stored('Bill of order contract :number from :supplier', ['number' => $order->number, 'supplier' => $order->supplier?->name]),
         ], [
             $this->line($this->ruleAccount('supplier_bill', 'debit'), 'debit', $book, $order->currency, $total, $rate, null, $order->number),
             $this->line($this->ruleAccount('supplier_bill', 'credit'), 'credit', $book, $order->currency, $total, $rate, $order->supplier_id, $order->number),
@@ -405,7 +412,7 @@ class PostingService
         $employer = Decimal::add($t['social_insurance_employer'], $t['housing_fund_employer']);
         $contributions = Decimal::sum([$t['social_insurance_employee'], $t['housing_fund_employee'], $employer]);
         $memo = $run->number;
-        $book = fn (string $amount) => Decimal::mul($amount, $rate);
+        $book = fn (string $amount) => $this->book($amount, $rate);
 
         $lines = [];
         $credits = '0';
@@ -462,7 +469,7 @@ class PostingService
         }
         $date = $note->issued_on->toDateString();
         $rate = $this->ledger->rateOn($note->currency, $date);
-        $book = Decimal::mul($total, $rate);
+        $book = $this->book($total, $rate);
         $party = $note->party_id;
         $memo = $note->number;
 
@@ -504,7 +511,7 @@ class PostingService
             $account = Account::query()->where('code', $code)->first() ?? $fallback
                 ?? throw new AccountingException(__('Set the account of expense category :category on Lists & options.', ['category' => $group->first()->category]));
             $amount = Decimal::sum($group->pluck('amount')->map(fn ($v) => (string) $v));
-            $lines[] = $this->line($account, 'debit', Decimal::mul($amount, $rate), $claim->currency, $amount, $rate, null, $claim->number);
+            $lines[] = $this->line($account, 'debit', $this->book($amount, $rate), $claim->currency, $amount, $rate, null, $claim->number);
             $total = Decimal::add($total, $amount);
         }
         if (! Decimal::isPositive($total)) {
@@ -544,7 +551,7 @@ class PostingService
             $account = Account::query()->where('code', $code)->first()
                 ?? throw new AccountingException(__('Set the account of service :category on Lists & options.', ['category' => $group->first()->category]));
             $amount = Decimal::sum($group->pluck('amount')->map(fn ($v) => (string) $v));
-            $lines[] = $this->line($account, 'credit', Decimal::mul($amount, $rate), $invoice->currency, $amount, $rate, null, $invoice->number);
+            $lines[] = $this->line($account, 'credit', $this->book($amount, $rate), $invoice->currency, $amount, $rate, null, $invoice->number);
             $total = Decimal::add($total, $amount);
         }
         $credits = Decimal::sum(array_column($lines, 'credit'));
@@ -555,6 +562,40 @@ class PostingService
             'source_type' => self::SOURCE_SERVICE_INVOICE, 'source_id' => $invoice->id,
             'description' => $this->stored('Service invoice :number to :client', ['number' => $invoice->number, 'client' => $invoice->client?->name]),
         ], $lines, $by);
+    }
+
+    /**
+     * Post an expense the supplier paid at a receipt or a loading (spec §5.10, S7 2.6, event
+     * operation_expense) at the rate of its date, apart from the supply value: Dr the rule's debit
+     * (5203 Receipt and loading costs) / Cr the rule's credit (2201, party = the supplier).
+     * An office-paid expense is its payment, which posts as a payment.
+     */
+    public function postOperationExpense(OperationExpense $expense, User $by): JournalEntry
+    {
+        $this->authorize($by, 'accounting.edit');
+        $expense = OperationExpense::query()->with(['supplier', 'supplierOrder', 'container'])->findOrFail($expense->id);
+        $what = $expense->supplierOrder?->number ?? (string) $expense->id;
+        if ($expense->paid_by !== 'supplier' || $expense->isVoid()) {
+            throw new AccountingException(__('Only an expense the supplier paid, not voided, is posted here; :what is not.', ['what' => $what]));
+        }
+        if ($posted = $this->ledger->postingOf(self::SOURCE_OPERATION_EXPENSE, $expense->id, 'operation_expense')) {
+            throw new AccountingException(__('The expense of :what is already posted (:entry).', ['what' => $what, 'entry' => $posted->number]));
+        }
+        $date = $expense->incurred_on->toDateString();
+        $rate = $this->ledger->rateOn($expense->currency, $date);
+        $amount = (string) $expense->amount;
+        $book = $this->book($amount, $rate);
+
+        return $this->postNew([
+            'entry_date' => $date, 'event' => 'operation_expense',
+            'source_type' => self::SOURCE_OPERATION_EXPENSE, 'source_id' => $expense->id,
+            'description' => $expense->stage === 'loading'
+                ? $this->stored('Expense at loading of :container for order contract :number paid by :supplier', ['container' => $expense->container?->container_no ?: '#'.$expense->container_id, 'number' => $what, 'supplier' => $expense->supplier?->name])
+                : $this->stored('Expense at receipt of order contract :number paid by :supplier', ['number' => $what, 'supplier' => $expense->supplier?->name]),
+        ], [
+            $this->line($this->ruleAccount('operation_expense', 'debit'), 'debit', $book, $expense->currency, $amount, $rate, null, $what),
+            $this->line($this->ruleAccount('operation_expense', 'credit'), 'credit', $book, $expense->currency, $amount, $rate, $expense->supplier_id, $what),
+        ], $by);
     }
 
     /**
@@ -636,7 +677,7 @@ class PostingService
         $this->authorize($by, 'accounting.edit');
 
         if (! $company->is_shipping) {
-            throw new AccountingException(__(':name is not a shipping company.', ['name' => $company->name]));
+            throw new AccountingException(__(':name is not a shipping agent.', ['name' => $company->name]));
         }
         $amount = Decimal::normalize($amount);
         if (! Decimal::isPositive($amount)) {
@@ -652,7 +693,7 @@ class PostingService
         if (! Decimal::isPositive($rate, 6)) {
             throw new AccountingException(__('The rate must be greater than zero.'));
         }
-        $book = Decimal::mul($amount, $rate);
+        $book = $this->book($amount, $rate);
         $memo = $container ? ($container->container_no ?: '#'.$container->id) : null;
 
         return $this->postNew([
@@ -663,6 +704,40 @@ class PostingService
             $this->line($this->ruleAccount('shipping_bill', 'debit'), 'debit', $book, $currency, $amount, $rate, null, $memo),
             $this->line($this->ruleAccount('shipping_bill', 'credit'), 'credit', $book, $currency, $amount, $rate, $company->id, $memo),
         ], $by);
+    }
+
+    /**
+     * A container's freight bill (S7 2.12; event shipping_bill, source container_freight_bill): for
+     * each part billed — inland and sea freight, each in its own currency at the rate of the bill
+     * date — Dr the rule's debit (5201) / Cr the rule's credit (2301, party = the shipping agent),
+     * so the agent's statement shows it payable in the currency it was billed in.
+     */
+    public function postFreightBill(ContainerFreightBill $bill, User $by): JournalEntry
+    {
+        $this->authorize($by, 'accounting.edit');
+        $bill = ContainerFreightBill::query()->with(['agent', 'container'])->findOrFail($bill->id);
+        $container = $bill->container->container_no ?: '#'.$bill->container_id;
+        if ($bill->isVoided()) {
+            throw new AccountingException(__('The freight bill of :container is voided; it is not posted.', ['container' => $container]));
+        }
+        if ($posted = $this->ledger->postingOf(self::SOURCE_FREIGHT_BILL, $bill->id, 'shipping_bill')) {
+            throw new AccountingException(__('The freight bill of :container is already posted (:entry).', ['container' => $container, 'entry' => $posted->number]));
+        }
+        $date = $bill->bill_date->toDateString();
+        $memo = $bill->bill_no ? $container.' · '.$bill->bill_no : $container;
+        $lines = [];
+        foreach ($bill->parts() as $part) {
+            $rate = $part['currency'] === $this->ledger->bookCurrency() ? '1.000000' : $this->ledger->rateOn($part['currency'], $date);
+            $book = $this->book($part['amount'], $rate);
+            $lines[] = $this->line($this->ruleAccount('shipping_bill', 'debit'), 'debit', $book, $part['currency'], $part['amount'], $rate, null, $memo);
+            $lines[] = $this->line($this->ruleAccount('shipping_bill', 'credit'), 'credit', $book, $part['currency'], $part['amount'], $rate, $bill->agent_id, $memo);
+        }
+
+        return $this->postNew([
+            'entry_date' => $date, 'event' => 'shipping_bill',
+            'source_type' => self::SOURCE_FREIGHT_BILL, 'source_id' => $bill->id,
+            'description' => $this->stored('Freight bill of :container from :company', ['container' => $container, 'company' => $bill->agent?->name]),
+        ], $lines, $by);
     }
 
     /** Every line of the order has received cartons ≥ its ordered cartons. */
@@ -714,23 +789,32 @@ class PostingService
     }
 
     /** @return array<string, mixed> */
+    /** A book amount: $amount × $rate, to the cent (B09). Every posting converts through this. */
+    private function book(string $amount, string $rate): string
+    {
+        return Decimal::normalize(Decimal::round(Decimal::mul($amount, $rate, 10), 2));
+    }
+
+    /** One journal line; its amounts are to the cent (B09, journal_lines_cents_check). */
     private function line(Account $account, string $side, string $book, string $currency, string $amount, string $rate, ?int $party, ?string $memo): array
     {
+        $book = Decimal::normalize(Decimal::round($book, 2));
+
         return [
             'account' => $account,
             'party_id' => $party,
             'debit' => $side === 'debit' ? $book : '0',
             'credit' => $side === 'credit' ? $book : '0',
             'currency' => $currency,
-            'amount_currency' => $amount,
+            'amount_currency' => Decimal::normalize(Decimal::round($amount, 2)),
             'rate' => $rate,
             'memo' => $memo,
         ];
     }
 
     /**
-     * Manual lines: a debit or a credit in the line's currency; in another currency than the
-     * book's it takes a rate and its book amount is amount × rate, rounded to 4 places.
+     * Manual lines: a debit or a credit in the line's currency, to the cent; in another currency
+     * than the book's it takes a rate and its book amount is amount × rate, to the cent (B09).
      *
      * @return list<array<string, mixed>>
      */
@@ -754,6 +838,9 @@ class PostingService
             if (Decimal::isPositive($debit) === Decimal::isPositive($credit)) {
                 throw new AccountingException(__('Line :n: enter either a debit or a credit.', ['n' => $n]));
             }
+            if (Decimal::cmp($debit, Decimal::round($debit, 2)) !== 0 || Decimal::cmp($credit, Decimal::round($credit, 2)) !== 0) {
+                throw new AccountingException(__('Line :n: an amount has at most 2 decimals.', ['n' => $n]));
+            }
             $currency = strtoupper((string) ($row['currency'] ?? '') ?: $book);
             if ($currency === $book) {
                 $rate = '1.000000';
@@ -765,7 +852,7 @@ class PostingService
             }
             $side = Decimal::isPositive($debit) ? 'debit' : 'credit';
             $amount = $side === 'debit' ? $debit : $credit;
-            $bookAmount = Decimal::mul($amount, $rate);
+            $bookAmount = $this->book($amount, $rate);
             if (! Decimal::isPositive($bookAmount)) {
                 throw new AccountingException(__('Line :n is too small to post in the book currency.', ['n' => $n]));
             }
@@ -773,6 +860,14 @@ class PostingService
             $lines[] = $this->line($account, $side, $bookAmount, $currency, $amount, $rate,
                 filled($row['party_id'] ?? null) ? (int) $row['party_id'] : null,
                 filled($row['memo'] ?? null) ? (string) $row['memo'] : null);
+        }
+
+        // B29: an entry moves an amount between two accounts, or between two parties of one
+        // account. Every line on the same account and party moves nothing (journal_entries_two_sides).
+        if (count($lines) > 1 && collect($lines)->unique(fn (array $l) => $l['account']->id.'|'.($l['party_id'] ?? ''))->count() === 1) {
+            throw new AccountingException(__('Every line is on account :account. An entry moves an amount from one account to another: put the other side on the account it comes from or goes to.', [
+                'account' => $lines[0]['account']->label(),
+            ]));
         }
 
         return $lines;

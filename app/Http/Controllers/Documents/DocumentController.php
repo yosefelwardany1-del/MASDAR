@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\Documents\DocumentRegistry;
 use App\Services\Documents\DocumentSender;
 use App\Services\Documents\PdfRenderer;
+use App\Support\SetupNotice;
 use Illuminate\Http\Request;
 
 /**
@@ -46,10 +47,13 @@ class DocumentController extends Controller
             'client' => $request->integer('client') ?: null,
             'party' => $party, 'contacts' => $this->documents->contacts($party),
             'notReady' => $this->documents->notReady($type, $model),
+            'gate' => $this->documents->gate($type, $model),
             'maySend' => $this->documents->maySend($type, $request->user()),
             'pdfReady' => $this->pdf->available(),
-            'emailReady' => $this->sender->emailReady(),
-            'whatsappReady' => $this->sender->whatsappReady(),
+            'pdfProblem' => SetupNotice::for($request->user(), __('PDF files can\'t be made yet: print the page from the browser instead, or ask your administrator.'),
+                __('PDF is not set up on this server: it needs Chromium (PDF_CHROME_BINARY). Print the page from the browser instead.')),
+            'emailReady' => $this->sender->emailReady($request->user()),
+            'whatsappReady' => $this->sender->whatsappReady($request->user()),
             'back' => $this->documents->backUrl($type, $model),
             'subject' => "{$title} {$reference} — {$company}",
             'message' => "Dear {$party?->name},\n\nPlease find attached our {$title} {$reference}.\n\nBest regards,\n{$request->user()->name}\n{$company}",
@@ -64,6 +68,8 @@ class DocumentController extends Controller
         if ($why = $this->documents->notReady($type, $model)) {
             return back()->with('error', $why);
         }
+        // S7 2.4: what the document's gate finds missing stops it; its warnings must have been read.
+        $this->documents->gate($type, $model)?->assert($request->boolean('warnings_seen'));
         $data = $request->validate([
             'channel' => 'required|in:email,whatsapp',
             'to' => 'nullable|array|max:10', 'to.*' => 'nullable|string|max:160',

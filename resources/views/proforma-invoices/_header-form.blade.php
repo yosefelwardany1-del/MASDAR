@@ -68,6 +68,25 @@
             </div>
             <div class="form-text" id="deposit_percent-help">{{ __('Left empty: the client\'s deposit, else the business default (:percent%).', ['percent' => $businessDeposit]) }}</div>
         </div>
+        {{-- S5 1.3: the PI's type (EXW, FOB, CIF … from Lists & options) and the place it names. --}}
+        @php $piTypes = \App\Models\Lookup::options('pi_type'); $typeNow = old('pi_type', $pi?->pi_type ?? strtoupper((string) $business->default_incoterm)); @endphp
+        <div class="col-md-6">
+            <label class="form-label" for="pi_type">{{ __('PI type') }}</label>
+            <select id="pi_type" name="pi_type" class="form-select @error('pi_type') is-invalid @enderror" aria-describedby="pi_type-help">
+                <option value="">{{ __('Choose…') }}</option>
+                @foreach($piTypes as $code => $name)
+                    <option value="{{ $code }}" @selected($typeNow === $code)>{{ $name }}</option>
+                @endforeach
+            </select>
+            @error('pi_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text" id="pi_type-help">{{ __('What the price includes. A PI is issued with its type; the list is on Lists & options.') }}</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="pi_type_place">{{ __('Named place') }}</label>
+            <input id="pi_type_place" name="pi_type_place" maxlength="120" class="form-control @error('pi_type_place') is-invalid @enderror"
+                   value="{{ old('pi_type_place', $pi?->pi_type_place) }}" placeholder="{{ __('e.g. Yiwu, Ningbo, Jebel Ali') }}" dir="auto">
+            @error('pi_type_place')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
     </div>
 </fieldset>
 
@@ -77,6 +96,12 @@
     <textarea id="notes" name="notes" rows="3" class="form-control @error('notes') is-invalid @enderror" aria-describedby="notes-help">{{ old('notes', $pi?->notes) }}</textarea>
     <div class="form-text" id="notes-help">{{ __('Not printed on the PI.') }}</div>
     @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    {{-- S7 2.4: marked here or when the PI is confirmed; not printed. --}}
+    <input type="hidden" name="tax_refund" value="0">
+    <div class="form-check mt-3">
+        <input class="form-check-input" type="checkbox" name="tax_refund" value="1" id="tax_refund" @checked(old('tax_refund', $pi?->tax_refund))>
+        <label class="form-check-label" for="tax_refund">{{ __('This order has an export tax refund') }}</label>
+    </div>
 </fieldset>
 
 @push('scripts')

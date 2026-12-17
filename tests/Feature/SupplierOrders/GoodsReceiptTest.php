@@ -23,7 +23,7 @@ class GoodsReceiptTest extends TestCase
     private function receive(int $lineId, string|int $cartons, array $extra = [])
     {
         return $this->post(route('goods-receipts.store'), $extra + [
-            'supplier_order_line_id' => $lineId, 'received_on' => Carbon::today()->toDateString(), 'cartons' => $cartons, 'inspection_result' => 'pass',
+            'supplier_order_line_id' => $lineId, 'received_on' => Carbon::today()->toDateString(), 'cartons' => $cartons, 'inspection_result' => 'pass', 'payment_days' => 30,
         ]);
     }
 

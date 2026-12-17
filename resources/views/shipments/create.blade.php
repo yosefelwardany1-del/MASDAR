@@ -3,7 +3,7 @@
 @section('title', __('New shipment'))
 
 @section('content')
-<x-page-header :title="__('New shipment')" :subtitle="__('A booking with a shipping company. Add its containers and book orders on it once it is saved.')"
+<x-page-header :title="__('New shipment')" :subtitle="__('A booking with a shipping agent. Add its containers and book orders on it once it is saved.')"
                :back="route('shipments.index')" :back-label="__('All shipments')" />
 
 @include('supplier-orders._form-errors')

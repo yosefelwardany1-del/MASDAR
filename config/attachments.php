@@ -8,6 +8,8 @@ use App\Models\FixedAsset;
 use App\Models\JournalEntry;
 use App\Models\Party;
 use App\Models\Payment;
+use App\Models\Product;
+use App\Models\ProductCertificate;
 use App\Models\ProformaInvoice;
 use App\Models\Sample;
 use App\Models\ServiceInvoice;
@@ -51,6 +53,9 @@ return [
         'fixed-assets' => FixedAsset::class,
         'samples' => Sample::class,
         'service-invoices' => ServiceInvoice::class,
+        // S7 (spec §5.10): each item's archive (designs, documents) and each PC's scan.
+        'products' => Product::class,
+        'product-certificates' => ProductCertificate::class,
     ],
 
 ];

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * MASDAR's business options — one row (CHECK id = 1), like Setting. Reading never writes: before
@@ -30,6 +31,7 @@ class BusinessSetting extends Model
         'block_loading_unpaid' => false,
         'step_warning_days' => 2,
         'eta_warning_days' => 3,
+        'stuck_days' => 14,
         'client_prefix' => 'C',
         'supplier_prefix' => 'S',
         'shipping_company_prefix' => 'SC',
@@ -58,11 +60,32 @@ class BusinessSetting extends Model
         'credit_note_prefix' => 'CN',
         'debit_note_prefix' => 'DN',
         'sourcing_prefix' => 'RFQ',
+        'freight_request_prefix' => 'FRQ',
+        'fob_nearby_km' => 50,
+        'commission_base' => null,
         'expense_claim_prefix' => 'EXP',
         'asset_prefix' => 'FA',
         'sample_prefix' => 'SMP',
         'service_invoice_prefix' => 'INV',
         'client_portal_enabled' => false,
+        'orders_from_issued_pi' => false,
+        'payments_approved_by_another' => true,
+        'part_cartons_allowed' => false,
+        'counter_types_expense' => 'expense',
+        'counter_types_other_in' => 'income,liability,equity',
+        'counter_types_other_out' => 'asset,liability,equity',
+        'financial_year_start_month' => 1,
+        // S7 (spec §5.10): warn this many days before a product certificate (PC) expires.
+        'pc_warning_days' => 30,
+        // S7 2.4: an order contract is not sent or stamped without a valid PC (off: a warning).
+        'oc_pc_blocks' => true,
+    ];
+
+    /** B29: the payment kinds that name the account the money is for, and the setting of each. */
+    public const COUNTER_TYPE_SETTINGS = [
+        'expense' => 'counter_types_expense',
+        'other_in' => 'counter_types_other_in',
+        'other_out' => 'counter_types_other_out',
     ];
 
     protected function casts(): array
@@ -76,9 +99,17 @@ class BusinessSetting extends Model
             'block_loading_unpaid' => 'boolean',
             'step_warning_days' => 'integer',
             'eta_warning_days' => 'integer',
+            'stuck_days' => 'integer',
             'whatsapp_container_updates' => 'boolean',
             'client_portal_enabled' => 'boolean',
+            'orders_from_issued_pi' => 'boolean',
+            'payments_approved_by_another' => 'boolean',
+            'part_cartons_allowed' => 'boolean',
+            'financial_year_start_month' => 'integer',
+            'default_margin_percent' => 'decimal:2',
             'hr_document_warning_days' => 'integer',
+            'pc_warning_days' => 'integer',
+            'oc_pc_blocks' => 'boolean',
             'crm_quiet_days' => 'integer',
             'quotation_valid_days' => 'integer',
             'payroll_days_per_month' => 'decimal:2',
@@ -96,6 +127,31 @@ class BusinessSetting extends Model
     public function whatsappUpdateStatuses(): array
     {
         return array_values(array_filter(array_map('trim', explode(',', (string) $this->whatsapp_update_statuses))));
+    }
+
+    /**
+     * B32: the first day of the financial year that $date falls in — the 1st of the month set
+     * on Lists & options, on or before $date.
+     */
+    public function financialYearStart(string $date): string
+    {
+        $day = Carbon::parse($date)->startOfDay();
+        $start = $day->copy()->setDate($day->year, max(1, min(12, (int) $this->financial_year_start_month)), 1);
+
+        return ($start->gt($day) ? $start->subYear() : $start)->toDateString();
+    }
+
+    /**
+     * B29: the account types a payment of $kind may name as the account the money is for
+     * (Lists & options; the same list the payments_counter_account_fits trigger reads).
+     *
+     * @return list<string>
+     */
+    public function counterAccountTypes(string $kind): array
+    {
+        $column = self::COUNTER_TYPE_SETTINGS[$kind] ?? null;
+
+        return $column === null ? [] : array_values(array_intersect(Account::TYPES, array_map('trim', explode(',', (string) $this->{$column}))));
     }
 
     /**

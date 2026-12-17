@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\BusinessSetting;
 use App\Models\Lookup;
+use App\Models\OperationExpense;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\ProformaInvoice;
@@ -13,10 +14,15 @@ use App\Models\Setting;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Samples\SampleService;
 use App\Services\SupplierOrders\FollowUpBoard;
+use App\Services\SupplierOrders\OrderGates;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\SupplierOrders\ReceiptGates;
+use App\Services\SupplierOrders\StepState;
 use App\Services\SupplierOrders\SupplierOrderService;
 use App\Support\Access\Visibility;
+use App\Support\IO\ExcelDownload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -41,6 +47,10 @@ class SupplierOrderController extends Controller
             unset($filters['supplier']);
         }
 
+        if ($request->query('export') === 'xlsx') {
+            return $this->exportBoard($filters, $user, $seeSuppliers);
+        }
+
         $clientIds = DB::table('supplier_order_lines as sol')
             ->join('pi_lines as pl', 'pl.id', '=', 'sol.pi_line_id')
             ->join('proforma_invoices as pi', 'pi.id', '=', 'pl.proforma_invoice_id')
@@ -56,17 +66,56 @@ class SupplierOrderController extends Controller
                 : collect(),
             'clients' => Visibility::scopeClients(Party::query()->whereIn('id', $clientIds), $user)->orderBy('name')->get(['id', 'name']),
             'merchandisers' => User::query()->whereIn('id', SupplierOrder::query()->whereNotNull('merchandiser_id')->select('merchandiser_id'))->orderBy('name')->get(['id', 'name']),
+            // Sales orders with lines not yet on a purchase order (B01): where new orders start.
+            'waiting' => $seeSuppliers && $user->can('supplier_orders.edit') ? $this->waitingPis($user)->limit(10)->get() : collect(),
+            'waitingCount' => $seeSuppliers && $user->can('supplier_orders.edit') ? $this->waitingPis($user)->count() : 0,
         ]);
     }
 
+    /** PIs the user may see that can be ordered and still have lines on no purchase order, newest first. */
+    private function waitingPis(User $user)
+    {
+        return $this->orders->piQueryWithUnassignedLines()->with('client:id,name')
+            ->whereHas('client', fn ($q) => Visibility::scopeClients($q, $user))
+            ->orderByDesc('id');
+    }
+
     /** Make supplier orders from a PI: its unassigned lines, grouped by planned supplier. */
+    /**
+     * S7 section 4: the board under its filters as an Excel file — one row per order contract, one
+     * column per step with its state; the factory only for those who see suppliers.
+     */
+    private function exportBoard(array $filters, User $user, bool $seeSuppliers)
+    {
+        $orders = $this->board->query($filters, $user)->with(['supplier:id,code,name', 'merchandiser:id,name'])
+            ->orderByRaw('is_late DESC')->orderByRaw('supplier_orders.delivery_date ASC NULLS LAST')->orderByDesc('supplier_orders.id')->get();
+        $steps = app(OrderStepService::class)->activeSteps();
+        $states = app(OrderStepService::class)->boardStates($orders, $steps);
+        $clients = $this->board->clientsOf($orders->pluck('id'), $user);
+        $words = [StepState::DONE => __('Done'), StepState::SKIPPED => __('Not applicable'), StepState::LATE => __('Late'), StepState::DUE => __('Due'), StepState::OPEN => ''];
+
+        return ExcelDownload::response('order-contracts', array_merge(
+            [__('Order contract'), __('Clients'), __('PI')], $seeSuppliers ? [__('Factory')] : [], [__('Merchandiser'), __('Status'), __('Delivery date'), __('Late')],
+            $steps->map(fn ($step) => $step->displayName())->all(),
+        ), $orders->map(fn ($order) => array_merge(
+            [$order->number, collect($clients[$order->id] ?? [])->pluck('client_name')->unique()->implode(', '), collect($clients[$order->id] ?? [])->pluck('pi_reference')->unique()->implode(', ')],
+            $seeSuppliers ? [$order->supplier?->name] : [],
+            [$order->merchandiser?->name, __(ucfirst($order->status)), $order->delivery_date?->toDateString(), $order->is_late ? __('Yes') : ''],
+            $steps->map(fn ($step) => $words[($states[$order->id][$step->id] ?? null)?->state] ?? '')->all(),
+        )));
+    }
+
     public function create(Request $request)
     {
         $this->abortUnlessSeesSuppliers($request->user());
+        if (! $request->filled('pi')) {
+            // "New purchase order" without a PI: choose the sales order it is made from.
+            return view('supplier-orders.pick-pi', ['pis' => $this->waitingPis($request->user())->get()]);
+        }
         $pi = ProformaInvoice::with('client')->findOrFail((int) $request->query('pi'));
         $this->abortUnlessClientVisible($pi, $request->user());
-        if (! in_array($pi->status, SupplierOrderService::PI_STATUSES, true)) {
-            return redirect()->route('supplier-orders.index')->with('error', __('Only an issued, accepted or confirmed PI can be ordered from.'));
+        if (! SupplierOrderService::isOrderable($pi)) {
+            return redirect()->route('proforma-invoices.show', $pi)->with('error', SupplierOrderService::notOrderableMessage());
         }
 
         $lines = $this->orders->unassignedLines($pi);
@@ -119,10 +168,10 @@ class SupplierOrderController extends Controller
         $created = $this->orders->createFromPi($pi, $groups, $request->user());
 
         if ($created->count() === 1) {
-            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Supplier order :number created.', ['number' => $created->first()->number]));
+            return redirect()->route('supplier-orders.show', $created->first())->with('success', __('Order contract :number created.', ['number' => $created->first()->number]));
         }
 
-        return redirect()->route('supplier-orders.index')->with('success', __('Supplier orders created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
+        return redirect()->route('supplier-orders.index')->with('success', __('Order contracts created: :numbers', ['numbers' => $created->pluck('number')->join(', ')]));
     }
 
     /**
@@ -169,6 +218,7 @@ class SupplierOrderController extends Controller
 
         $steps = $this->steps->activeSteps();
         $canEdit = $user->can('supplier_orders.edit');
+        $gates = app(OrderGates::class);
 
         return view('supplier-orders.show', [
             'order' => $order,
@@ -194,7 +244,39 @@ class SupplierOrderController extends Controller
                     ->orderByDesc('id')->limit(200)->get(['id', 'pi_number', 'revision', 'client_id', 'status'])
                 : collect(),
             'firstPromised' => $order->firstPromisedDate(),
-        ]);
+            // S7 2.4–2.5: what sending the contract and the gated steps check, and the samples owed.
+            'sendGate' => $gates->send($order),
+            'stepGates' => $steps->filter(fn ($s) => $s->code === 'contract_stamped' || isset(OrderGates::SAMPLE_STEPS[$s->code]))
+                ->mapWithKeys(fn ($s) => [$s->code => $gates->step($order, $s)]),
+            'sampleRows' => ['before' => $gates->samplesNeeded($order, 'before'), 'after' => $gates->samplesNeeded($order, 'after')],
+            'maySample' => $user->can('samples.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
+            'marksLines' => app(ReceiptGates::class)->linesNeedingMarks($order),
+            'missingMarks' => app(ReceiptGates::class)->missingMarks($order),
+            'mayAskMarks' => $user->can('supplier_orders.edit') && Visibility::canSeeSupplierPrices($user) && $order->isOpen(),
+            'orderExpenses' => OperationExpense::query()->where('supplier_order_id', $order->id)
+                ->with(['payment:id,number', 'creator:id,name'])->orderByDesc('id')->get(),
+        ] + OperationExpenseController::formData($user));
+    }
+
+    /** S7 2.6: ask the factory for the packing photos and shipping marks the items need (a notice). */
+    public function requestMarks(Request $request, SupplierOrder $supplierOrder)
+    {
+        abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
+        $this->orders->askForMarks($supplierOrder, $request->user());
+
+        return redirect()->to(route('supplier-orders.show', $supplierOrder).'#marks')
+            ->with('success', __('Asked for. The factory\'s notice is waiting on Notices to send.'));
+    }
+
+    /** S7 2.5: the factory is asked for the samples this order owes at a stage, and told by a notice. */
+    public function requestSamples(Request $request, SupplierOrder $supplierOrder)
+    {
+        abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
+        $data = $request->validate(['stage' => ['required', Rule::in(array_keys(OrderGates::STAGE_FLAGS))]]);
+        $samples = app(SampleService::class)->requestForOrder($supplierOrder, $data['stage'], $request->user());
+
+        return redirect()->to(route('supplier-orders.show', $supplierOrder).'#samples')
+            ->with('success', trans_choice('{1} One sample asked for. The factory\'s notice is waiting on Notices to send.|[2,*] :count samples asked for. The factory\'s notice is waiting on Notices to send.', $samples->count(), ['count' => $samples->count()]));
     }
 
     public function update(Request $request, SupplierOrder $supplierOrder)
@@ -203,7 +285,7 @@ class SupplierOrderController extends Controller
         $data = $request->validate($this->headerRules(''));
         $this->orders->updateHeader($supplierOrder, $data, $request->user());
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order updated.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract updated.'));
     }
 
     public function changeDeliveryDate(Request $request, SupplierOrder $supplierOrder)
@@ -232,7 +314,7 @@ class SupplierOrderController extends Controller
         abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
         $this->orders->complete($supplierOrder, $request->user(), $request->string('reason')->toString() ?: null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order completed.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract completed.'));
     }
 
     public function cancel(Request $request, SupplierOrder $supplierOrder)
@@ -241,16 +323,16 @@ class SupplierOrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
         $this->orders->cancel($supplierOrder, $request->user(), $data['reason']);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order cancelled.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract cancelled.'));
     }
 
     public function reopen(Request $request, SupplierOrder $supplierOrder)
     {
         abort_unless($this->board->visibleTo($supplierOrder, $request->user()), 404);
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:2000']], ['reason.required' => __('Give the reason for reopening this order contract.')]);
         $this->orders->reopen($supplierOrder, $request->user(), $data['reason'] ?? null);
 
-        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Supplier order reopened.'));
+        return redirect()->route('supplier-orders.show', $supplierOrder)->with('success', __('Order contract reopened.'));
     }
 
     /** Pick lines of a PI to add to this open order. */
@@ -260,7 +342,7 @@ class SupplierOrderController extends Controller
         $this->abortUnlessSeesSuppliers($request->user());
         $pi = ProformaInvoice::with('client')->findOrFail((int) $request->query('pi'));
         $this->abortUnlessClientVisible($pi, $request->user());
-        if (! $supplierOrder->isOpen() || ! in_array($pi->status, SupplierOrderService::PI_STATUSES, true)) {
+        if (! $supplierOrder->isOpen() || ! SupplierOrderService::isOrderable($pi)) {
             return redirect()->route('supplier-orders.show', $supplierOrder)->with('error', __('Lines can be added only to an open order, from an issued, accepted or confirmed PI.'));
         }
 
@@ -304,7 +386,10 @@ class SupplierOrderController extends Controller
             $prefix.'currency' => ['required', 'string', Rule::in(array_keys(Lookup::options('currency')))],
             $prefix.'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             $prefix.'payment_terms' => ['nullable', 'string', 'max:255'],
+            $prefix.'payment_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             $prefix.'notes' => ['nullable', 'string', 'max:5000'],
+            // S5 1.7: loads at the factory or from one of MASDAR's warehouses.
+            $prefix.'load_from' => ['nullable', 'string', Rule::in(array_keys(SupplierOrder::loadFromOptions()))],
         ];
     }
 

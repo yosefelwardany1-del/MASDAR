@@ -25,6 +25,8 @@ class PiLine extends Model
             'unit_price' => 'decimal:4', 'amount' => 'decimal:4', 'cbm_per_carton' => 'decimal:4',
             'kg_per_carton' => 'decimal:4', 'total_cbm' => 'decimal:4', 'total_kg' => 'decimal:4',
             'supplier_price' => 'decimal:4',
+            'needs_pc' => 'boolean', 'sample_before' => 'boolean', 'sample_after' => 'boolean',
+            'needs_design' => 'boolean', 'needs_marks' => 'boolean',
         ];
     }
 

@@ -19,7 +19,7 @@
 
     @if($seesSuppliers)
         <div class="col-md-6">
-            <label class="form-label" for="supplier_order_id">{{ __('Against the purchase order') }}</label>
+            <label class="form-label" for="supplier_order_id">{{ __('Against the order contract') }}</label>
             <select id="supplier_order_id" name="supplier_order_id" class="form-select @error('supplier_order_id') is-invalid @enderror">
                 <option value="">{{ __('None') }}</option>
                 @foreach($orders as $o)<option value="{{ $o->id }}" @selected((int) $v('supplier_order_id') === $o->id)>{{ $o->number }} · {{ $o->supplier?->name }}</option>@endforeach
@@ -32,7 +32,7 @@
                 <option value="">{{ __('None') }}</option>
                 @foreach($suppliers as $s)<option value="{{ $s->id }}" @selected((int) $v('supplier_id') === $s->id)>{{ $s->name }} ({{ $s->code }})</option>@endforeach
             </select>
-            <div class="form-text">{{ __('A purchase order names its supplier; choose one only for a claim with no order.') }}</div>
+            <div class="form-text">{{ __('An order contract names its supplier; choose one only for a claim with no order.') }}</div>
         </div>
     @endif
 

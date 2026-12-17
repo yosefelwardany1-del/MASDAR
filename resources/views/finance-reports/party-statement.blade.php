@@ -15,10 +15,10 @@
 @endphp
 
 @section('content')
-@include('finance-reports._header', ['title' => __('Party statement'), 'csv' => (bool) $report, 'subtitle' => __('A client\'s, supplier\'s or shipping company\'s postings, with opening and running balance.')])
+@include('finance-reports._header', ['title' => __('Party statement'), 'csv' => (bool) $report, 'subtitle' => __('A client\'s, supplier\'s or shipping agent\'s postings, with opening and running balance.')])
 
 <nav class="app-chips" aria-label="{{ __('Party') }}">
-    @foreach(['client' => [__('Clients'), 'person-badge'], 'supplier' => [__('Suppliers'), 'building'], 'shipping' => [__('Shipping companies'), 'truck']] as $key => [$label, $icon])
+    @foreach(['client' => [__('Clients'), 'person-badge'], 'supplier' => [__('Suppliers'), 'building'], 'shipping' => [__('Shipping agents'), 'truck']] as $key => [$label, $icon])
         <a class="app-chip {{ $kind === $key ? 'is-active' : '' }}" href="{{ route('finance-reports.party-statement', ['kind' => $key, 'from' => $from, 'to' => $to]) }}" @if($kind === $key) aria-current="page" @endif><i class="bi bi-{{ $icon }}" aria-hidden="true"></i>{{ $label }}</a>
     @endforeach
 </nav>

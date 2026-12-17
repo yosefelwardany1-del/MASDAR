@@ -104,7 +104,12 @@ Single company: there is no multi-company layer (a guard test fails on a `compan
 
 - `config/screens.php` is the ONE screen registry. Each screen has a key, an English label
   (shown through `__()`), route, sidebar group, icon and its levels. It drives the sidebar AND
-  the permissions.
+  the permissions. Its order and groups follow the structure MASDAR sent (spec §5.9, S5): Dashboard,
+  Operations, Customers/suppliers/shipping agents (`parties`), Accounting, Marketing &
+  development, then HR and Administration; `MenuStructureTest` holds it. A new screen goes under
+  the S5 section that holds it. Screens use S5's names: Proforma invoices (PI), Order contracts
+  (OC, the table `supplier_orders`), Goods received (GRN), Containers, Shipping agents (the parties
+  of kind `shipping_company`); routes and tables keep their names.
 - Permissions are `{screen}.{level}`, levels cumulative: `view` ⊂ `edit` ⊂ `approve`
   (`App\Security\Screens::grantsFor`). Screens marked `signed_in` need sign-in only.
 - MASDAR's roles (`App\Security\Roles`, spec §6): `manager` (every screen), `sales`,
@@ -158,9 +163,9 @@ tables through one service; the others only read them or call that service.
 | Clients, suppliers, shipping companies, CRM | `clients.*`, `suppliers.*`, `shipping-companies.*`, `crm.*` (overview, `.pipeline`, `.activity`, `.tasks`) | `Parties\PartyService` (also client_stage_changes), `Crm\CrmService`; `Crm\CrmQueries` (read-only) |
 | Products | `products.*`, `products.photo` | `Products\ProductService` |
 | Quotations | `quotations.*` (incl. `.print`, `.convert` into a draft PI) | `Quotations\QuotationService` |
-| Proforma invoices — the sales orders | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Sales orders (PI)" | `ProformaInvoices\ProformaInvoiceService` |
-| Order follow-up — the purchase orders | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual purchase contract), `goods-receipts.*`; menu "Purchase orders" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
-| Container follow-up | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService}` |
+| Proforma invoices (PI) | `proforma-invoices.*` (incl. `.print`, MASDAR's own layout, English); menu "Proforma invoices (PI)" | `ProformaInvoices\ProformaInvoiceService` |
+| Order follow-up — the order contracts (OC) | `supplier-orders.*` (the board, `.evaluation`, `.contract` the bilingual order contract), `goods-receipts.*`; menu "Order contracts" | `SupplierOrders\{SupplierOrderService,OrderStepService,GoodsReceiptService}` |
+| Containers | `containers.*` (the board, `.packing-list`, `.commercial-invoice` per client, `.plan.*` the loading plan), `shipments.*` | `Shipping\{ShipmentService,ContainerTrackingService,ContainerPlanService}`; `ContainerPlanQueries` (read-only) |
 | Money | `payments.*`, `money-accounts.*`, `fx-rates.*` | `Finance\{PaymentService,MoneyAccountService,FxRateService}` |
 | Accounting | `accounting.*` (chart, rules, periods, journal, the posting queue), `finance-reports.*` | `Accounting\{PostingService,ChartOfAccountsService,PeriodService}` |
 | Lists & options, home, alerts | `configuration.*`, `dashboard`, `masdar:daily-alerts` | `Configuration\*`, `Dashboard\AttentionQueries` (read-only) |
@@ -208,6 +213,8 @@ postable accounts, outside a closed period, and never changes after.
   `client_stage_changes` by `PartyService`) and the stage its latest PI reached in the
   documents. Stages marked `from_documents` on the client_stage list are never typed
   (`PartyService` refuses them); `closed` ones are not chased. Use this, not `parties.stage`.
+- An order's whole path (S5 1.10, on the PI page): `Orders\OrderStatus::for($pi, $viewer)` — the stage
+  (`CrmQueries::stagesOfPis`), order contracts and their steps, cartons per line, containers.
 - Attention (home page and `masdar:daily-alerts`): `Dashboard\AttentionQueries` covers late and
   due steps, containers late or arriving soon, PIs booked to ship but not paid in full, and tasks.
 
@@ -226,7 +233,9 @@ renders through its own print action, so the print page's checks decide who sees
 must stay self-contained (inline CSS) for that.
 
 Factory quotes: `Sourcing\SourcingService` (sourcing_requests, supplier_quotes; a chosen quote goes
-onto a quotation through `QuotationService::addLine`). Analysis: `Reports\AnalyticsQueries`
+onto a quotation through `QuotationService::addLine`, or onto a PI through `toPi` →
+`ProformaInvoiceService::addLine`, priced by `Sourcing\PiPricing`: factory price × rate × (1 + margin) +
+other costs; `sourcing_requests.pi_line_id`, one destination only). Analysis: `Reports\AnalyticsQueries`
 (read-only), charts in `resources/views/analytics/_bars` and `_columns`, styles in
 `resources/css/screens/analytics.css`.
 
@@ -288,4 +297,134 @@ properties, and keep text contrast at 4.5:1.
 
 `tests/Feature/Integration/` holds the cross-module tests. `OrderToCashTest` runs one order
 through every module. Keep it green.
+
+## Bug-fix brief (2026-11-19)
+
+B01–B33 of MASDAR's test report, one commit each with its test; the decisions are in the spec's
+§12 Readings (dated 2026-11-19). Rules they added that new work follows:
+
+- **Messages:** every refusal is said next to its field, never only at the top. A page with several
+  forms for the same fields names each with a hidden `_form` (quotation lines); a collapsible box
+  holding a form opens when it was refused. Database refusals go through
+  `Support\Database\Refusal` (plain words, details in the log); server setup problems through
+  `Support\SetupNotice` (details for `system_admin` only). No spec question numbers on screens.
+- **Stored text:** what the system stores for a person to read later is a `Support\Text` (key +
+  parameters), rendered in the reader's language: `NotificationService::send` takes Text. Lookup
+  entries go in as `Text::lookup`, a person's own words as `Text::plain`.
+- **Translations:** `lang/ar` and `lang/zh_CN` hold Laravel's own validation, sign-in and password
+  messages (without `:attribute`). `TranslationsTest` also scans `Text::of`/`Text::choice` and fails
+  on a key joined from a prefix and a code (`__('import.'.$status)`): give each value its own key.
+  The pagination views are published (`resources/views/vendor/pagination`).
+- **Dates and periods:** payments, FX rates, receipts, birth dates and payroll months are never ahead
+  of today by the app's clock; `Accounting\OpenPeriods::assert` refuses a date in a closed period at
+  entry. The financial year starts at `BusinessSetting::financialYearStart($date)`.
+- **Money:** to the cent, prices to 4 decimals (B09); a payment never overpays its document (B05) nor
+  overdraws its account unless `money_accounts.allow_negative` (B06); nobody approves their own
+  payment while `payments_approved_by_another` is on (B16); a counter account comes from
+  `PaymentQueries::counterAccounts($kind)` (B29).
+- **New settings** (Business options): `orders_from_issued_pi`, `payments_approved_by_another`,
+  `part_cartons_allowed`, `counter_types_expense|other_in|other_out`, `financial_year_start_month`.
+- **New PostgreSQL gates** (migrations `2026_11_19_*`): PI cancel and confirm, note limits, money
+  accounts never negative, FX rates never ahead or deleted once used, cents checks, claim agreed
+  within claimed, container events in order, own-payment approval, closed periods at entry, bank
+  statements once, money account names per currency, sample events in order, whole cartons, one-
+  account manual entries, counter accounts that fit.
+
+## S7: one process from request to arrival, with SABER (spec §5.10)
+
+Added 2026-12-17 to `docs/superpowers/plans/2026-12-17-s7-process-build.md`, slice by slice.
+
+- **Gates** (`App\Services\Workflow\{GateResult,GateItem}`): before a record moves on, a gate lists
+  what is missing, each item a `Support\Text`, a link to where it is put right, and a block or a
+  warning. Screens show `<x-gate :result>` next to the button; the writer calls `->assert()` (warnings
+  pass once the form's "go on anyway" box, `warnings_seen`, is ticked). Hard rules are triggers too.
+- **Certificates:** `Compliance\CertificateService` (product_certificates: append-only, voided once
+  with a reason) and `CertificateQueries` (`current`, `stateFor` valid/expiring/expired/missing,
+  `expiring` with the clients on open orders). A PC is for an item from a factory; one recorded
+  without a factory stands for any. Products carry `Product::REQUIREMENTS` (needs_pc,
+  sample_before, sample_after, needs_design, needs_marks); their archive is their attachments.
+- **Attachments have a kind** when the parent names its kinds (`attachmentKinds()`): a gate asks for
+  a document of a kind (a design, shipping marks, a proof of payment).
+- **Notices** (`Notices\NoticeService`, party_notices; screen `notices`): what MASDAR tells a party is
+  written at the event as a `Text` in the party's language (`parties.language`, else clients
+  Arabic, suppliers and shipping agents Chinese), one per `dedupe_key`; a person opens it in
+  WhatsApp or email, sends it and marks it sent, or cancels it. Supplier notices only to those who
+  see suppliers; sales limited to their clients see theirs.
+- **PI confirmation** (`ProformaInvoices\PiGates::confirm`, read-only): PI lines carry the item's
+  needs (`ProformaInvoiceService::REQUIREMENTS`, copied in `addLine`, changed in a draft); the gate
+  warns of a PC missing/expired/expiring for the line's factory and a design missing from the
+  item's archive. `proforma_invoices.tax_refund` changes until confirmed (trigger).
+- **Requests to agents and designers** (`Compliance\ServiceRequestService`, service_requests): to a
+  supplier marked `is_certificate_agent` / `is_designer` (a notice) or to staff (a notification);
+  one open per kind, item and factory; done or cancelled, then frozen. `CertificateService::record`
+  closes the certificate requests it answers.
+- **Order contract gates** (`SupplierOrders\OrderGates`, read-only): sending the contract
+  (`DocumentRegistry::gate`) and the `contract_stamped` step need a valid PC for the factory per
+  item that needs one (a warning instead when `oc_pc_blocks` is off); `initial_sample` /
+  `final_sample` need each item's sample before / after production approved (`samples.stage`,
+  `samples.supplier_order_id`). `SampleService::requestForOrder` asks the factory (a notice);
+  `SampleService::record` completes the step on the last approval, reopens it when an approval is
+  reopened, and tells the factory why a sample was rejected (the reason is required).
+- **Receipt gates** (`SupplierOrders\ReceiptGates`): a line whose PI line `needs_marks` is received
+  only once the order has attachments of kinds `packing_photos` and `shipping_marks`
+  (`SupplierOrderService::askForMarks` asks the factory). The order's `payment_days` is set at the
+  first receipt at the latest (`setPaymentDays`) and stays once goods are in. `GoodsReceiptService`
+  tells the client (one notice per client and day, `WarehouseStock::totalsForClient`).
+- **Expenses at receipt** (`Operations\OperationExpenseService`, operation_expenses; stages receipt and
+  loading, kinds from the `operation_expense` list): paid by the supplier (owed to them, posted from the
+  accounting queue by `PostingService::postOperationExpense`, rule `operation_expense`, account 5203) or by
+  the office (a payment of kind `expense` through `PaymentService::record`, with its proof; needs
+  `payments.edit`). Never changed; voided with a reason once its payment or entry is reversed (trigger).
+- **Loading gates** (`Shipping\LoadingGates`, read-only; `ContainerPermissionService`): a container is for a client
+  (`containers.client_id`, fixed once goods are in). Another client's goods go in only with management's permission
+  (`containers.approve`) and that client's agreement (`container_permissions`, append-only); a PI with `tax_refund` loads only
+  once its order contract has an attachment of kind `tax_invoice`. Both are triggers on `container_loads` too.
+  `Shipping\ClientLoadNotices` tells the client what was loaded and what was not (one notice per client and day). Loading
+  expenses are `operation_expenses` at stage `loading` with a `container_id`.
+- **Freight requests** (`Shipping\FreightService`, writer of freight_requests, freight_quotes, freight_offers;
+  `FreightQueries` read-only; screen `containers`): agents are asked by notice (`freight_request`), quotes are never
+  changed (withdrawn with a reason), offers go to the client in rounds (`freight_offers` notice, options without the
+  agents' names), the client chooses from the latest round, and `book` opens the shipment through `ShipmentService`.
+  `FreightQueries::clientGoods` is what of a client's ordered goods is still to ship and when it is all in;
+  `containersNeeded` counts by the container_type list's `cbm` and `max_kg`.
+- **FOB orders nearby** (`Shipping\NearbyOrders`, read-only): a container's anchors are the factories of the FOB orders
+  (`load_from = factory`) booked on its shipment and the warehouses of the others; open FOB orders not booked on any
+  shipment, of factories within `fob_nearby_km` (parties.latitude/longitude, warehouse list meta) or in the same city,
+  are suggested with whether they fit what is left (capacity less the larger of the plan and what is loaded).
+- **Shipment certificate** (`Shipping\ShipmentCertificateService`, writer of shipment_certificates; `ShippedGates` read-only): a
+  container holding a PI line marked `needs_pc` (SQL `container_needs_sc`) takes one SC; asking an agent for it (notice `sc_request`)
+  waits for every item to be priced, with its HS code and a valid PC for its factory; "On board" waits for the SC (trigger
+  `container_events_sc_guard`, checked when the status first reaches it) and the proofs of office-paid loading expenses. A caller of
+  `ContainerTrackingService::recordStatus` without a screen passes its warnings; the screen sends `warnings_seen`.
+- **Freight bill and container invoice** (`Shipping\FreightBillService`, writer of container_freight_bills; the invoice basis
+  through `ShipmentService::setInvoiceBasis`): the agent's bill per container (inland and sea, each its currency, document
+  attached), posted from the accounting queue by `PostingService::postFreightBill` (source `container_freight_bill`, counted in
+  `ProfitQueries::containerCosts`); voided only once its entry is reversed (trigger). `ShippedGates::invoice` holds the client's
+  container invoice (`containers.invoice`) until the bill is in; commission invoices need `commission_base` (Q-T7).
+- **Release documents and the container's papers** (S7 2.13, read-only): `AttentionQueries::releaseDocuments` (arriving within
+  `eta_warning_days` or late, not released, no attachment of kind `release_documents`; `Container::attachmentKinds`) and
+  `freightBillsMissing` (on board, no live bill, not EXW-only) feed the home page and `masdar:daily-alerts`.
+  `ShippedGates::certificates` gives the PC per item and factory for the container's Documents section (`containers/_documents`).
+- **Order board and Excel exports** (S7 section 4, read-only): `Orders\OrderBoard::rows` (current PIs issued/accepted/confirmed:
+  stage from `CrmQueries::stagesOfPis`, cartons, ETA, paid, holds, tone done/action/progress) behind `orders.board`
+  (`proforma_invoices.view`). `Support\IO\ExcelDownload::response` writes a board's filtered rows as .xlsx (`?export=xlsx` on
+  the order board, the order contract board and the container board), only what the screen already shows that user.
+- **Timelines** (S7 section 4, read-only): `Timeline\Timeline::forPi($pi, $viewer)` (every revision of the PI number and what came
+  from it) and `forContainer($container, $viewer)` read entries from the tables that hold them, oldest first; shown by
+  `partials/timeline` (#history). Factories, costs and expenses only for `Visibility::canSeeSupplierPrices`; a salesperson
+  limited to own clients sees only their clients' loads and messages. A new kind of event adds its entry there.
+- **Exceptions and each person's day** (S7 section 6, read-only): `Reports\ExceptionsReport::for($user)` (route `exceptions.index`,
+  sign-in only; a part is null for whoever's screens don't cover it): late order contracts, orders stuck longer than
+  `BusinessSetting::stuck_days`, containers past their ETA, PCs expired or missing on open orders, office expenses whose payment has
+  no proof, and supplier balances where the documents and the books differ. The home page's "Your day" and the morning summary
+  count `NoticeQueries::openCount`, `PostingQueue::waitingCount` and open `service_requests` assigned to the reader.
+- **Closed records** (S7 section 6, `Workflow\ClosedRecords`): a container on board (`container_is_shipped`) changes its
+  number, type, seal, client or loads only for `containers.approve` with a reason; reopening a completed or cancelled order
+  contract needs a reason. The writer checks the permission, then `withReason()` sets `masdar.change_reason` for the
+  transaction; triggers refuse the change without it, and the reason goes in the audit. A new closed record follows the same path.
+- **Supplier payments due** (`SupplierOrders\SupplierDues`, read-only): an order owes its lines less
+  debit notes plus its supplier's expenses (`owedFor`, also the overpayment limit and the payment
+  steps' "paid in full"); each receipt's value falls due `payment_days` after it, paid amounts settle the
+  oldest first (`schedule`, `rows`). `PaymentService::payOrders` pays several orders in one transaction;
+  `Finance\SupplierPaymentNotices` tells the factory once the payments count (one notice per supplier and day).
 

@@ -19,7 +19,7 @@
 
 @if($lines->isEmpty())
     <div class="app-card">
-        <x-empty icon="check2-all" :title="__('Every line of this PI is already on a supplier order.')">
+        <x-empty icon="check2-all" :title="__('Every line of this PI is already on an order contract.')">
             <x-slot:action><a href="{{ route('supplier-orders.show', $order) }}" class="btn btn-light btn-sm">{{ __('Back to the order') }}</a></x-slot:action>
         </x-empty>
     </div>

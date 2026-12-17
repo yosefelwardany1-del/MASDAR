@@ -77,6 +77,7 @@
         <div class="right">
             <div class="row"><b>PO NO:</b> {{ $pi->po_number }}</div>
             <div class="row"><b>PO DATE:</b> {{ $pi->po_date?->format('Y-m-d') }}</div>
+            @if($pi->pi_type)<div class="row"><b>TERMS:</b> {{ trim($pi->pi_type.' '.$pi->pi_type_place) }}</div>@endif
         </div>
     </div>
 
@@ -107,10 +108,13 @@
                 <td class="num">{{ PiAmounts::number($line->total_kg) }}</td>
             </tr>
         @endforeach
+        {{-- B30: cartons always add up; quantities only when every line is in the same unit. --}}
         <tr class="total">
-            <td colspan="5">Total</td>
-            <td class="num">{{ PiAmounts::number($totals->total_qty) }}</td>
+            <td colspan="3">Total</td>
+            <td class="num">{{ PiAmounts::number($totals->cartons) }}</td>
             <td></td>
+            <td class="num">{{ $totals->total_qty !== null ? PiAmounts::number($totals->total_qty) : '' }}</td>
+            <td>{{ $totals->unit !== null ? ($unitNames[$totals->unit] ?? $totals->unit) : '' }}</td>
             <td></td>
             <td class="num">{{ $money($totals->amount) }}</td>
             <td class="num">{{ PiAmounts::number($totals->total_cbm) }}</td>

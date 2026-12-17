@@ -8,13 +8,17 @@
     $sum = fn ($rows, $f) => $rows->reduce(fn ($c, $r) => bcadd($c, (string) $r->{$f}, 4), '0');
     $pis = $lines->map(fn ($l) => $l->pi_number.($l->revision > 1 ? '-R'.$l->revision : ''))->unique()->join(', ');
     $pos = $lines->pluck('po_number')->filter()->unique()->join(', ');
+    // S7 2.12: the same layout makes the client's container invoice (heading INVOICE), by selling
+    // price or by a commission added to the goods.
+    $heading ??= 'COMMERCIAL INVOICE';
+    $commission ??= null;
 @endphp
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Commercial invoice {{ $number }}</title>
+    <title>{{ ucfirst(strtolower($heading)) }} {{ $number }}</title>
     <style>
         @page { size: A4; margin: 10mm; }
         * { box-sizing: border-box; }
@@ -59,7 +63,7 @@
         <img src="{{ $logoUrl }}" alt="{{ $companyName }}">
         <div class="co"><b>{{ $companyName }}</b>{{ $address }}<br>{{ $phone }}</div>
     </div>
-    <h1>COMMERCIAL INVOICE</h1>
+    <h1>{{ $heading }}</h1>
 
     <div class="grid">
         <div><h2>Seller / Exporter</h2><b>{{ $companyName }}</b><br>{{ $address }}<br>{{ $phone }}</div>
@@ -99,6 +103,18 @@
                 <td class="num">{{ $n($sum($rows, 'cbm')) }}</td>
                 <td class="num">{{ $n($sum($rows, 'kg')) }}</td>
             </tr>
+            @if($commission)
+                <tr>
+                    <td colspan="7">Commission {{ rtrim(rtrim($commission['rate'], '0'), '.') }}% of the goods' {{ $commission['base'] === 'cost' ? 'cost' : 'value' }}{{ $byCurrency->count() > 1 ? ' ('.$currency.')' : '' }}</td>
+                    <td class="num">{{ $money($commission['by'][$currency] ?? '0', $currency) }}</td>
+                    <td></td><td></td>
+                </tr>
+                <tr class="total">
+                    <td colspan="7">Total due{{ $byCurrency->count() > 1 ? ' ('.$currency.')' : '' }}</td>
+                    <td class="num">{{ $money(bcadd($sum($rows, 'amount'), (string) ($commission['by'][$currency] ?? '0'), 4), $currency) }}</td>
+                    <td></td><td></td>
+                </tr>
+            @endif
         @endforeach
         </tbody>
     </table>

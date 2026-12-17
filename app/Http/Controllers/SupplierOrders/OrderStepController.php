@@ -36,7 +36,7 @@ class OrderStepController extends Controller
 
         $this->steps->markDone(
             $supplierOrder, $step, $request->user(), $data['happened_on'], $data['note'] ?? null,
-            isset($data['payment_id']) ? (int) $data['payment_id'] : null, $request->file('files', []),
+            isset($data['payment_id']) ? (int) $data['payment_id'] : null, $request->file('files', []), $request->boolean('warnings_seen'),
         );
 
         return $this->back($supplierOrder, __(':step marked done.', ['step' => $step->displayName()]));

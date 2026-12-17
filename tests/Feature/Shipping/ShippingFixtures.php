@@ -35,21 +35,21 @@ trait ShippingFixtures
      *
      * @return array{0: ProformaInvoice, 1: SupplierOrder, 2: list<SupplierOrderLine>}
      */
-    protected function orderFor(?Party $client = null, array $lines = [[]]): array
+    protected function orderFor(?Party $client = null, array $lines = [[]], array $pi = []): array
     {
         $client ??= Party::factory()->client()->create();
-        $pi = ProformaInvoice::factory()->create(['client_id' => $client->id]);
+        $pi = ProformaInvoice::factory()->create(['client_id' => $client->id] + $pi);
         $order = SupplierOrder::factory()->create();
         $orderLines = [];
         foreach (array_values($lines) as $i => $spec) {
             $spec += ['cartons' => 10, 'cbm' => '0.5000', 'kg' => '10.0000', 'price' => '100.0000', 'name' => 'Item '.($i + 1)];
             $piLine = PiLine::factory()->create([
                 'proforma_invoice_id' => $pi->id, 'line_no' => $i + 1,
-                'product_id' => Product::factory()->create(['name' => $spec['name']])->id,
+                'product_id' => Product::factory()->create(['name' => $spec['name']] + ($spec['product'] ?? []))->id,
                 'description' => $spec['name'].' description',
                 'cartons' => $spec['cartons'], 'qty_per_carton' => 12, 'unit_price' => $spec['price'],
                 'cbm_per_carton' => $spec['cbm'], 'kg_per_carton' => $spec['kg'],
-            ]);
+            ] + ($spec['pi'] ?? []));
             $orderLines[] = SupplierOrderLine::factory()->create([
                 'supplier_order_id' => $order->id, 'pi_line_id' => $piLine->id, 'cartons' => $spec['cartons'], 'qty_per_carton' => 12,
             ]);

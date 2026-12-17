@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Orders\OrderBoardController;
 use App\Http\Controllers\ProformaInvoices\PiLineController;
 use App\Http\Controllers\ProformaInvoices\ProformaInvoiceController;
 use App\Http\Controllers\ProformaInvoices\ProformaInvoiceStatusController;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 // option pi_issue_requires_approval is on (checked by ProformaInvoiceService). PIs are never
 // deleted: a draft or an issued PI is cancelled with a reason.
 Route::get('proforma-invoices', [ProformaInvoiceController::class, 'index'])->middleware('can:proforma_invoices.view')->name('proforma-invoices.index');
+// S7 section 4: every client order and the stage it has reached (read-only, with an Excel export).
+Route::get('orders/board', [OrderBoardController::class, 'index'])->middleware('can:proforma_invoices.view')->name('orders.board');
 Route::get('proforma-invoices/create', [ProformaInvoiceController::class, 'create'])->middleware('can:proforma_invoices.edit')->name('proforma-invoices.create');
 Route::post('proforma-invoices', [ProformaInvoiceController::class, 'store'])->middleware('can:proforma_invoices.edit')->name('proforma-invoices.store');
 

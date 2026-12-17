@@ -8,7 +8,7 @@
 @endphp
 
 <x-page-header :title="__('Supplier evaluation')" :subtitle="__('How each supplier keeps its promises, over its orders that are not cancelled.')"
-               :back="route('supplier-orders.index')" :back-label="__('Purchase orders')" />
+               :back="route('supplier-orders.index')" :back-label="__('Order contracts')" />
 
 <form method="GET" class="d-flex flex-wrap gap-2 mb-3 align-items-end app-fu-filters" aria-label="{{ __('Filter') }}">
     <div>
@@ -68,7 +68,7 @@
                 </tr>
             @empty
                 <tr><td colspan="7" class="p-0">
-                    <x-empty icon="bar-chart" :title="__('No supplier orders in this period.')" :text="__('Try a wider date range.')" />
+                    <x-empty icon="bar-chart" :title="__('No order contracts in this period.')" :text="__('Try a wider date range.')" />
                 </td></tr>
             @endforelse
             </tbody>

@@ -49,11 +49,11 @@
     $openStep = (int) old('step_id');
     $openAction = old('action');
     $dateFormFailed = old('delivery_date') !== null;
-    $pageTitle = new HtmlString(e(__('Purchase order')).' <span class="app-ltr">'.e($order->number).'</span>');
+    $pageTitle = new HtmlString(e(__('Order contract')).' <span class="app-ltr">'.e($order->number).'</span>');
 @endphp
 
 <x-page-header :title="$pageTitle"
-               :back="route('supplier-orders.index')" :back-label="__('Purchase orders')"
+               :back="route('supplier-orders.index')" :back-label="__('Order contracts')"
                :subtitle="collect([$seeSuppliers ? $order->supplier?->name : null, $clientNames ?: null])->filter()->join(' · ') ?: null">
     <x-slot:meta>
         @include('supplier-orders._status', ['status' => $order->status])
@@ -68,7 +68,7 @@
             <a href="{{ route('goods-receipts.index', ['order' => $order->id]) }}" class="btn btn-light"><i class="bi bi-clipboard-check" aria-hidden="true"></i>{{ __('Receive goods') }}</a>
         @endif
         @if(\App\Support\Access\Visibility::canSeeSupplierPrices(auth()->user()))
-            <a href="{{ route('supplier-orders.contract', $order) }}" target="_blank" class="btn btn-light"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>{{ __('Purchase contract') }}</a>
+            <a href="{{ route('supplier-orders.contract', $order) }}" target="_blank" class="btn btn-light"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>{{ __('Print the contract') }}</a>
             @if($order->status !== 'cancelled')
                 <a href="{{ route('documents.send.create', ['type' => 'purchase-contract', 'id' => $order->id]) }}" class="btn btn-light"><i class="bi bi-send" aria-hidden="true"></i>{{ __('Send the contract') }}</a>
             @endif
@@ -117,6 +117,11 @@
         <x-progress :value="$loadedAll" :max="$ordered" thin :label="__('Loaded cartons')" :caption="Quantity::trim($loadedAll).' / '.Quantity::trim($ordered)" :tone="bccomp($loadedAll, $ordered, 4) >= 0 && bccomp($ordered, '0', 4) > 0 ? 'done' : 'gold'" />
     </div>
 </section>
+
+{{-- S7 2.4: what sending the contract checks, shown while it has something to say. --}}
+@if($order->isOpen() && $sendGate->items() !== [])
+    <x-gate :result="$sendGate" class="mb-3" />
+@endif
 
 <div class="row g-3 align-items-start">
     {{-- The steps (S2's columns) as a vertical stepper: state, dates and the actions beside each. --}}
@@ -210,6 +215,9 @@
                                                     </div>
                                                 </div>
                                                 @if($panel === 'done')@error('step')<div class="text-danger small mt-2">{{ $message }}</div>@enderror @endif
+                                                @if(isset($stepGates[$step->code]) && ($stepGates[$step->code]->items() !== [] || ($panel === 'done' && $errors->has('gate'))))
+                                                    <x-gate :result="$stepGates[$step->code]" :go-on="'s'.$step->id" class="mt-2" />
+                                                @endif
                                                 <div class="app-fu-formactions mt-3">
                                                     <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ __('Save') }}</button>
                                                     <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#step-{{ $step->id }}-done">{{ __('Cancel') }}</button>
@@ -268,11 +276,12 @@
                     @else
                         <form method="POST" action="{{ route('supplier-orders.reopen', $order) }}" class="w-100">
                             @csrf
-                            <label class="form-label" for="reopen-reason">{{ __('Reason (optional)') }}</label>
+                            <label class="form-label" for="reopen-reason">{{ __('Reason') }} <span class="app-fu-req" aria-hidden="true">*</span></label>
                             <div class="app-fu-inlineform">
-                                <input id="reopen-reason" name="reason" class="form-control form-control-sm" placeholder="{{ __('Reason (optional)') }}">
+                                <input id="reopen-reason" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" required placeholder="{{ __('Why it opens again') }}" @error('reason') aria-describedby="reopen-reason-error" @enderror>
                                 <button class="btn btn-sm btn-light"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{{ __('Reopen') }}</button>
                             </div>
+                            @error('reason')<div class="invalid-feedback d-block" id="reopen-reason-error">{{ $message }}</div>@enderror
                         </form>
                     @endif
                 </div>
@@ -291,7 +300,7 @@
         </x-section>
 
         {{-- The order's own details. --}}
-        <x-section :title="__('Supplier order')" icon="file-earmark-text">
+        <x-section :title="__('Order contract')" icon="file-earmark-text">
             @php
                 $supplierValue = '—';
                 if ($seeSuppliers && $order->supplier) {
@@ -306,7 +315,13 @@
                 if ($seeSuppliers) {
                     $details[__('Order amount')] = new HtmlString('<span class="app-num">'.e(Quantity::money($total)).'</span> <span class="app-ltr">'.e($order->currency).'</span>');
                 }
+                // S5 1.7: where its goods load.
+                $details[__('Loads from')] = $order->loadFromLabel() ?? new HtmlString('<span class="text-muted">'.e(__('Not decided yet')).'</span>');
                 $details[__('Payment terms')] = $order->payment_terms ?: '—';
+                // S7 2.7: the days after receipt the factory is paid in, set at the latest when goods arrive.
+                $details[__('Paid in')] = $order->payment_days !== null
+                    ? trans_choice('{0} On receipt|{1} :count day after receipt|[2,*] :count days after receipt', $order->payment_days, ['count' => $order->payment_days])
+                    : new HtmlString('<span class="text-muted">'.e(__('Set at receipt')).'</span>');
                 $details[__('Merchandiser')] = $order->merchandiser?->name ?? '—';
                 $details[__('Created by')] = new HtmlString(e($order->creator?->name).' · <span class="app-num">'.e($order->created_at?->format('Y-m-d')).'</span>');
             @endphp
@@ -334,7 +349,7 @@
                     @error('merchandiser_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                 </form>
 
-                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'notes'])) open @endif>
+                <details class="app-fu-disclosure mt-3" @if($errors->hasAny(['currency', 'confirmation_date', 'deposit_percent', 'payment_terms', 'payment_days', 'notes', 'load_from'])) open @endif>
                     <summary class="btn btn-sm btn-light"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit the order') }}</summary>
                     <form method="POST" action="{{ route('supplier-orders.update', $order) }}" class="row g-2 mt-2">
                         @csrf @method('PUT')
@@ -358,9 +373,25 @@
                             @error('currency')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
+                            <label class="form-label" for="load_from">{{ __('Loads from') }}</label>
+                            <select id="load_from" name="load_from" class="form-select form-select-sm @error('load_from') is-invalid @enderror" aria-describedby="load_from-help">
+                                <option value="">{{ __('Not decided yet') }}</option>
+                                @foreach(\App\Models\SupplierOrder::loadFromOptions() as $code => $label)
+                                    <option value="{{ $code }}" @selected(old('load_from', $order->load_from) === $code)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('load_from')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text" id="load_from-help">{{ __('Straight into the container at the factory, or first to one of MASDAR\'s warehouses (the list is on Lists & options).') }}</div>
+                        </div>
+                        <div class="col-sm-8">
                             <label class="form-label" for="payment_terms">{{ __('Payment terms') }}</label>
                             <input id="payment_terms" name="payment_terms" maxlength="255" class="form-control form-control-sm @error('payment_terms') is-invalid @enderror" value="{{ old('payment_terms', $order->payment_terms) }}">
                             @error('payment_terms')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label" for="payment_days">{{ __('Paid in (days after receipt)') }}</label>
+                            <input id="payment_days" type="number" min="0" max="365" step="1" name="payment_days" class="form-control form-control-sm @error('payment_days') is-invalid @enderror" value="{{ old('payment_days', $order->payment_days) }}" dir="ltr">
+                            @error('payment_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="notes">{{ __('Notes') }}</label>
@@ -492,6 +523,84 @@
     </div>
 </x-section>
 
+{{-- S7 2.5: the samples this order asks of the factory, before and after production. --}}
+@if($sampleRows['before']->isNotEmpty() || $sampleRows['after']->isNotEmpty())
+    <x-section :title="__('Samples')" icon="box2-heart" flush class="mt-3" id="samples">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>{{ __('Item') }}</th><th>{{ __('When') }}</th><th>{{ __('Sample') }}</th><th>{{ __('Status') }}</th></tr></thead>
+                <tbody>
+                @foreach($sampleRows as $stage => $rows)
+                    @foreach($rows as $row)
+                        @php $sample = $row['approved'] ?? $row['latest']; @endphp
+                        <tr>
+                            <td>{{ $row['item'] }}</td>
+                            <td>{{ __(\App\Models\Sample::STAGES[$stage]) }}</td>
+                            <td>@if($sample)<a href="{{ route('samples.show', $sample) }}" class="app-num">{{ $sample->number }}</a>@else—@endif</td>
+                            <td>
+                                @if($sample)
+                                    <x-status :tone="\App\Models\Sample::statusTone($sample->status())">{{ \App\Models\Sample::statusLabel($sample->status()) }}</x-status>
+                                @else
+                                    <x-status tone="due">{{ __('Not asked for yet') }}</x-status>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if($maySample)
+            <div class="app-section__body border-top d-flex flex-wrap gap-2">
+                @error('stage')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+                @foreach(['before' => __('Ask the factory for the samples before production'), 'after' => __('Ask the factory for the samples after production')] as $stage => $label)
+                    @if($sampleRows[$stage]->contains(fn ($r) => $r['approved'] === null && ($r['latest'] === null || in_array($r['latest']->status(), ['rejected', 'cancelled'], true))))
+                        <form method="POST" action="{{ route('supplier-orders.samples.request', $order) }}">
+                            @csrf <input type="hidden" name="stage" value="{{ $stage }}">
+                            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send" aria-hidden="true"></i>{{ $label }}</button>
+                        </form>
+                    @endif
+                @endforeach
+            </div>
+        @endif
+    </x-section>
+@endif
+
+{{-- S7 2.6: items that need the factory's packing photos and shipping marks are received only once both are filed here. --}}
+@if($marksLines->isNotEmpty())
+    <x-section :title="__('Packing photos and shipping marks')" icon="tags" class="mt-3" id="marks"
+               :subtitle="__('The warehouse receives these items only once the factory has sent both.')">
+        <ul class="list-unstyled mb-2">
+            @foreach($marksLines as $l)
+                <li>{{ $l->piLine?->product ? $l->piLine->product->code.' '.$l->piLine->product->name : $l->piLine?->description }}</li>
+            @endforeach
+        </ul>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            @foreach(\App\Services\SupplierOrders\ReceiptGates::MARK_KINDS as $kind)
+                @if(in_array($kind, $missingMarks, true))
+                    <x-status tone="late" icon="x-circle">{{ $order->attachmentKinds()[$kind] }}: {{ __('not sent yet') }}</x-status>
+                @else
+                    <x-status tone="done" icon="check-circle">{{ $order->attachmentKinds()[$kind] }}: {{ __('filed') }}</x-status>
+                @endif
+            @endforeach
+        </div>
+        @if($missingMarks !== [])
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @if($seeSuppliers)<a href="#attachments" class="btn btn-sm btn-light"><i class="bi bi-paperclip" aria-hidden="true"></i>{{ __('File them under Attachments, with their kind') }}</a>@endif
+                @if($mayAskMarks)
+                    <form method="POST" action="{{ route('supplier-orders.marks.request', $order) }}">
+                        @csrf
+                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-send" aria-hidden="true"></i>{{ __('Ask the factory for them') }}</button>
+                    </form>
+                @endif
+            </div>
+        @endif
+    </x-section>
+@endif
+
+{{-- S7 2.6: delivery, packing, labels at receipt, with who paid. --}}
+@include('supplier-orders._expenses', ['expenses' => $orderExpenses, 'fixedOrder' => $order])
+
 {{-- Every step event, newest first: the log is append-only, so this is the full story. --}}
 <x-section :title="__('Step history')" icon="clock-history" flush class="mt-3">
     <div class="table-responsive">
@@ -536,7 +645,7 @@
 
 {{-- The documents (stamped contract, sample photos, artwork) carry supplier details and prices. --}}
 @if($seeSuppliers)
-    @include('partials.attachments', ['attachable' => $order, 'type' => 'supplier-orders'])
+    <div id="attachments">@include('partials.attachments', ['attachable' => $order, 'type' => 'supplier-orders'])</div>
 @endif
 @endsection
 

@@ -41,7 +41,7 @@
     </div>
 @endif
 
-<x-section :title="$side === 'receivable' ? __('Clients') : __('Suppliers and shipping companies')" icon="people" flush
+<x-section :title="$side === 'receivable' ? __('Clients') : __('Suppliers and shipping agents')" icon="people" flush
            :subtitle="__('From posted entries: payments settle the oldest invoices first. Amounts in each party\'s currency.')">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 app-ledger">

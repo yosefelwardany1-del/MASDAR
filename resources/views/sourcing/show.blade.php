@@ -28,6 +28,9 @@
 @error('request')<div class="alert alert-danger">{{ $message }}</div>@enderror
 @error('quote')<div class="alert alert-danger">{{ $message }}</div>@enderror
 
+@if($sourcing->piLine)
+    <div class="alert alert-success d-flex gap-2 align-items-center"><i class="bi bi-receipt" aria-hidden="true"></i><div>{{ __('On PI') }} <a href="{{ route('proforma-invoices.show', $sourcing->piLine->proformaInvoice) }}" class="app-ltr fw-semibold">{{ $sourcing->piLine->proformaInvoice->reference() }}</a>, {{ __('line :n', ['n' => $sourcing->piLine->line_no]) }}.</div></div>
+@endif
 @if($sourcing->quotationLine)
     <div class="alert alert-success d-flex gap-2 align-items-center"><i class="bi bi-chat-square-quote" aria-hidden="true"></i><div>{{ __('On quotation') }} <a href="{{ route('quotations.show', $sourcing->quotationLine->quotation) }}" class="app-ltr fw-semibold">{{ $sourcing->quotationLine->quotation->isDraft() ? __('Draft') : $sourcing->quotationLine->quotation->number }}</a>, {{ __('line :n', ['n' => $sourcing->quotationLine->line_no]) }}.</div></div>
 @endif
@@ -141,7 +144,93 @@
     @endif
 </x-section>
 
-@if($sourcing->status === 'chosen' && ! $sourcing->quotation_line_id && $canEdit && Gate::allows('quotations.edit'))
+{{-- The 2026-11-23 meeting: the PI is the factory quote with MASDAR's margin and other costs added. --}}
+@php $chosen = $sourcing->quotes->firstWhere('id', $sourcing->chosen_quote_id); @endphp
+@if($sourcing->status === 'chosen' && $chosen && ! $sourcing->quotation_line_id && ! $sourcing->pi_line_id && $canEdit && Gate::allows('proforma_invoices.edit'))
+    @php
+        $suggestCartons = ($sourcing->quantity && $chosen->qty_per_carton && (float) $chosen->qty_per_carton > 0) ? (int) ceil((float) $sourcing->quantity / (float) $chosen->qty_per_carton) : null;
+        $sent = old('_form') === 'to-pi';
+    @endphp
+    <x-section :title="__('Make the PI')" icon="receipt" class="mb-3"
+               :subtitle="__('The factory\'s price in the PI\'s currency, plus MASDAR\'s margin, plus any other cost per unit. The factory and its price stay on the line and are never printed.')">
+        <form method="POST" action="{{ route('sourcing.to-pi', $sourcing) }}" class="row g-2 app-form" id="to-pi"
+              data-price="{{ $chosen->unit_price }}" data-currency="{{ $chosen->currency }}" data-rates="{{ json_encode($pricingRates) }}" data-default-currency="{{ $piCurrency }}">
+            @csrf
+            <input type="hidden" name="_form" value="to-pi">
+            <div class="col-md-6">
+                <label class="form-label" for="tp-pi">{{ __('PI') }}</label>
+                <select id="tp-pi" name="proforma_invoice_id" class="form-select @error('proforma_invoice_id') is-invalid @enderror">
+                    <option value="" data-currency="{{ $piCurrency }}">{{ __('A new PI') }}</option>
+                    @foreach($draftPis as $d)<option value="{{ $d->id }}" data-currency="{{ $d->currency }}" @selected((int) old('proforma_invoice_id') === $d->id)>{{ $d->reference() }} · {{ $d->client?->name }} · {{ $d->currency }}</option>@endforeach
+                </select>
+                @error('proforma_invoice_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            @if(! $sourcing->client_id)
+                <div class="col-md-6">
+                    <label class="form-label" for="tp-client">{{ __('Client (for a new PI)') }}</label>
+                    <select id="tp-client" name="client_id" class="form-select @error('client_id') is-invalid @enderror">
+                        <option value="">{{ __('Choose…') }}</option>
+                        @foreach($clients as $c)<option value="{{ $c->id }}" @selected((int) old('client_id') === $c->id)>{{ $c->name }} ({{ $c->code }})</option>@endforeach
+                    </select>
+                    @error('client_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            @endif
+            <div class="col-md-3">
+                <label class="form-label" for="tp-type">{{ __('PI type (for a new PI)') }}</label>
+                <select id="tp-type" name="pi_type" class="form-select @error('pi_type') is-invalid @enderror">
+                    @foreach(\App\Models\Lookup::options('pi_type') as $code => $name)<option value="{{ $code }}" @selected(old('pi_type', strtoupper((string) \App\Models\BusinessSetting::current()->default_incoterm)) === $code)>{{ $code }}</option>@endforeach
+                </select>
+                @error('pi_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="tp-cartons">{{ __('Cartons') }}</label>
+                <input id="tp-cartons" name="cartons" inputmode="decimal" dir="ltr" class="form-control app-num @error('cartons') is-invalid @enderror" value="{{ $sent ? old('cartons') : $suggestCartons }}" required>
+                @error('cartons')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="tp-margin">{{ __('Margin %') }}</label>
+                <input id="tp-margin" name="margin_percent" inputmode="decimal" dir="ltr" class="form-control app-num @error('margin_percent') is-invalid @enderror" value="{{ $sent ? old('margin_percent') : ($defaultMargin !== null ? rtrim(rtrim((string) $defaultMargin, '0'), '.') : '') }}" required>
+                @error('margin_percent')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="tp-extra">{{ __('Other costs per unit') }}</label>
+                <input id="tp-extra" name="extra_per_unit" inputmode="decimal" dir="ltr" class="form-control app-num @error('extra_per_unit') is-invalid @enderror" value="{{ $sent ? old('extra_per_unit') : '' }}" aria-describedby="tp-extra-help">
+                @error('extra_per_unit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text" id="tp-extra-help">{{ __('In the PI\'s currency: trucking to port for FOB; freight and insurance for CIF; storage, inspection …') }}</div>
+            </div>
+            <div class="col-12"><p class="app-note mb-0" id="tp-preview" aria-live="polite"></p></div>
+            <div class="col-12"><button class="btn btn-primary"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i>{{ __('Add to the PI') }}</button></div>
+        </form>
+    </x-section>
+    @php
+        // Blade's @json splits its argument at commas: the texts are built here.
+        $pricingText = ['line' => __('Factory :factory → :cost in :currency, + margin :margin, + other costs :extra = :price per unit'),
+            'norate' => __('No exchange rate for :currency yet: enter one on the FX rates screen.')];
+    @endphp
+    @push('scripts')
+    <script>
+    (function () {
+        const f = document.getElementById('to-pi'); if (!f) return;
+        const rates = JSON.parse(f.dataset.rates || '{}'), price = parseFloat(f.dataset.price), from = f.dataset.currency;
+        const text = @json($pricingText);
+        const fill = (t, v) => t.replace(/:(\w+)/g, (m, k) => k in v ? v[k] : m);
+        const show = () => {
+            const opt = f.querySelector('#tp-pi').selectedOptions[0];
+            const to = (opt && opt.dataset.currency) || f.dataset.defaultCurrency;
+            const out = f.querySelector('#tp-preview');
+            if (!(from in rates) || !(to in rates)) { out.textContent = fill(text.norate, { currency: !(from in rates) ? from : to }); return; }
+            const cost = price * parseFloat(rates[from]) / parseFloat(rates[to]);
+            const m = parseFloat(f.querySelector('#tp-margin').value) || 0, x = parseFloat(f.querySelector('#tp-extra').value) || 0;
+            const fmt = (n) => n.toFixed(4).replace(/\.?0+$/, '');
+            out.textContent = fill(text.line, { factory: fmt(price) + ' ' + from, cost: fmt(cost), currency: to, margin: fmt(cost * m / 100), extra: fmt(x), price: fmt(cost * (1 + m / 100) + x) + ' ' + to });
+        };
+        f.addEventListener('input', show); f.addEventListener('change', show); show();
+    })();
+    </script>
+    @endpush
+@endif
+
+@if($sourcing->status === 'chosen' && ! $sourcing->quotation_line_id && ! $sourcing->pi_line_id && $canEdit && Gate::allows('quotations.edit'))
     <x-section :title="__('Quote the client')" icon="chat-square-quote" class="mb-3"
                :subtitle="__('The chosen factory and its price go on the line, with the selling price you give here.')">
         @if($quotations->isEmpty())

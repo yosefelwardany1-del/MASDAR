@@ -145,6 +145,16 @@ class ProfitQueries
             ->groupBy('e.source_id')
             ->selectRaw('e.source_id AS id, SUM(l.debit) - SUM(l.credit) AS total')
             ->pluck('total', 'id');
+        // S7 2.12: a container's freight bill posts under its own source.
+        $freight = DB::table('journal_lines as l')
+            ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->join('container_freight_bills as b', 'b.id', '=', 'e.source_id')
+            ->where('e.status', 'posted')->where('e.source_type', PostingService::SOURCE_FREIGHT_BILL)
+            ->whereIn('b.container_id', $containerIds)->where('a.type', 'expense')
+            ->groupBy('b.container_id')
+            ->selectRaw('b.container_id AS id, SUM(l.debit) - SUM(l.credit) AS total')
+            ->pluck('total', 'id');
 
         $paid = $this->payments->whereEffective(DB::table('payments'))
             ->whereIn('payments.container_id', $containerIds)
@@ -155,7 +165,7 @@ class ProfitQueries
 
         $out = [];
         foreach ($containerIds as $id) {
-            $out[$id] = Decimal::add(Decimal::normalize((string) ($bills[$id] ?? '0')), Decimal::normalize((string) ($paid[$id] ?? '0')));
+            $out[$id] = Decimal::sum([Decimal::normalize((string) ($bills[$id] ?? '0')), Decimal::normalize((string) ($freight[$id] ?? '0')), Decimal::normalize((string) ($paid[$id] ?? '0'))]);
         }
 
         return $out;

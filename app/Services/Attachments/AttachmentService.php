@@ -16,13 +16,13 @@ use Illuminate\Support\Facades\Storage;
  */
 class AttachmentService
 {
-    public function store(Model $attachable, UploadedFile $file, ?int $userId = null, ?string $title = null): Attachment
+    public function store(Model $attachable, UploadedFile $file, ?int $userId = null, ?string $title = null, ?string $kind = null): Attachment
     {
         $disk = (string) config('attachments.disk', 'local');
         $path = $file->store($this->folder($attachable), $disk);
 
         try {
-            return DB::transaction(function () use ($attachable, $file, $userId, $title, $disk, $path) {
+            return DB::transaction(function () use ($attachable, $file, $userId, $title, $kind, $disk, $path) {
                 $attachment = $attachable->attachments()->create([
                     'uploaded_by' => $userId,
                     'file_name' => $this->safeName($file->getClientOriginalName()),
@@ -31,8 +31,10 @@ class AttachmentService
                     'size' => $file->getSize(),
                     'mime' => $file->getClientMimeType(),
                     'title' => $title ? mb_substr($title, 0, 255) : null,
+                    // S7: a gate asks for a document of a kind (shipping marks, proof of payment).
+                    'kind' => $kind,
                 ]);
-                AuditTrail::record('created', $attachment, [], $attachment->only(['attachable_type', 'attachable_id', 'file_name', 'size', 'mime']));
+                AuditTrail::record('created', $attachment, [], $attachment->only(['attachable_type', 'attachable_id', 'file_name', 'size', 'mime', 'kind']));
 
                 return $attachment;
             });

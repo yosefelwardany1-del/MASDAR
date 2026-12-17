@@ -6,7 +6,9 @@
     $params = ['type' => $type, 'id' => $model->getKey()] + ($client ? ['client' => $client] : []);
     $emails = $contacts->filter(fn ($c) => filled($c->email));
     $phones = $contacts->filter(fn ($c) => filled($c->whatsapp) || filled($c->phone));
-    $blocked = $notReady || ! $maySend || ! $pdfReady;
+    // S7: a document may have checks before it goes (an order contract's PCs); a block stops it.
+    $blocked = $notReady || ! $maySend || ! $pdfReady || ($gate && $gate->blocking() !== []);
+    $goOn = $gate && $gate->blocking() === [] && $gate->warnings() !== [];
 @endphp
 
 @section('content')
@@ -18,9 +20,12 @@
     </x-slot:actions>
 </x-page-header>
 
-@foreach(array_filter([$notReady, $maySend ? null : __('You may see this document but not send it.'), $pdfReady ? null : __('PDF is not set up on this server: it needs Chromium (PDF_CHROME_BINARY). Print the page from the browser instead.')]) as $why)
+@foreach(array_filter([$notReady, $maySend ? null : __('You may see this document but not send it.'), $pdfReady ? null : $pdfProblem]) as $why)
     <div class="alert alert-warning d-flex gap-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><div>{{ $why }}</div></div>
 @endforeach
+@if($gate && ($gate->items() !== [] || $errors->has('gate')))
+    <x-gate :result="$gate" class="mb-3" />
+@endif
 
 @unless($blocked)
 <div class="row g-3 mb-4">
@@ -28,6 +33,12 @@
         <form method="POST" action="{{ route('documents.send.store', $params) }}" class="app-card p-3 app-form">
             @csrf
             <input type="hidden" name="channel" value="email">
+            @if($goOn)
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="warnings_seen" value="1" id="email-warnings-seen" required>
+                    <label class="form-check-label" for="email-warnings-seen">{{ __('I have read the warnings; go on anyway') }}</label>
+                </div>
+            @endif
             <h2 class="h6 mb-3"><i class="bi bi-envelope" aria-hidden="true"></i> {{ __('By email') }}</h2>
             @if($emailReady)
                 <p class="app-note mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ $emailReady }}</span></p>
@@ -62,6 +73,12 @@
         <form method="POST" action="{{ route('documents.send.store', $params) }}" class="app-card p-3 app-form">
             @csrf
             <input type="hidden" name="channel" value="whatsapp">
+            @if($goOn)
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="warnings_seen" value="1" id="whatsapp-warnings-seen" required>
+                    <label class="form-check-label" for="whatsapp-warnings-seen">{{ __('I have read the warnings; go on anyway') }}</label>
+                </div>
+            @endif
             <h2 class="h6 mb-3"><i class="bi bi-whatsapp" aria-hidden="true"></i> {{ __('By WhatsApp') }}</h2>
             @if($whatsappReady)
                 <p class="app-note mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ $whatsappReady }}</span></p>

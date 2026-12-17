@@ -19,6 +19,10 @@
             <label class="form-label" for="f-name">{{ __('Name (English)') }} {!! $req !!}</label>
             <input type="text" name="name" id="f-name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $party?->name) }}" maxlength="200" required>
             @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            @if(session('same_name'))
+            <div class="mt-1 small"><a href="{{ session('same_name')['url'] }}" target="_blank" rel="noopener">{{ __('Open :record', ['record' => session('same_name')['label']]) }}</a></div>
+            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="save_anyway" id="save_anyway" value="1"><label class="form-check-label" for="save_anyway">{{ __('Save anyway') }}</label></div>
+            @endif
         </div>
         <div class="col-md-6">
             <label class="form-label" for="f-name_local">{{ __('Name in Chinese or Arabic') }}</label>
@@ -55,6 +59,17 @@
         </div>
         <div class="col-md-4">
             @include('parties._select', ['name' => 'currency', 'label' => __('Default currency'), 'options' => $options['currency'], 'value' => $defaultCurrency])
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="f-language">{{ __('Language of messages to them') }}</label>
+            <select name="language" id="f-language" class="form-select @error('language') is-invalid @enderror" aria-describedby="f-language-help">
+                <option value="">{{ __('By kind') }}</option>
+                @foreach(['ar' => 'العربية', 'en' => 'English', 'zh_CN' => '中文'] as $code => $name)
+                    <option value="{{ $code }}" @selected(old('language', $party?->language) === $code)>{{ $name }}</option>
+                @endforeach
+            </select>
+            @error('language')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text" id="f-language-help">{{ __('By kind: clients in Arabic, suppliers and shipping agents in Chinese.') }}</div>
         </div>
         <div class="col-12">
             <label class="form-label" for="f-address">{{ __('Address') }}</label>
@@ -112,10 +127,33 @@
                 <textarea name="factory_address" id="f-factory_address" rows="2" class="form-control @error('factory_address') is-invalid @enderror">{{ old('factory_address', $party?->factory_address) }}</textarea>
                 @error('factory_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="f-latitude">{{ __('Latitude') }}</label>
+                <input name="latitude" id="f-latitude" inputmode="decimal" class="form-control app-num @error('latitude') is-invalid @enderror" value="{{ old('latitude', $party?->latitude !== null ? rtrim(rtrim((string) $party->latitude, '0'), '.') : null) }}">
+                @error('latitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="f-longitude">{{ __('Longitude') }}</label>
+                <input name="longitude" id="f-longitude" inputmode="decimal" class="form-control app-num @error('longitude') is-invalid @enderror" value="{{ old('longitude', $party?->longitude !== null ? rtrim(rtrim((string) $party->longitude, '0'), '.') : null) }}">
+                @error('longitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-6 d-flex align-items-end"><div class="form-text">{{ __('Where the factory is (from a map), to suggest the orders of factories nearby when a container loads there.') }}</div></div>
             <div class="col-md-6">
                 <label class="form-label" for="f-products_note">{{ __('What they make') }}</label>
                 <textarea name="products_note" id="f-products_note" rows="2" class="form-control @error('products_note') is-invalid @enderror">{{ old('products_note', $party?->products_note) }}</textarea>
                 @error('products_note')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            {{-- S7 2.4: requests for a SABER certificate or a design go to suppliers marked here. --}}
+            <div class="col-12">
+                <span class="form-label d-block">{{ __('Services') }}</span>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="is_certificate_agent" value="1" id="f-is_certificate_agent" @checked(old('is_certificate_agent', $party?->is_certificate_agent))>
+                    <label class="form-check-label" for="f-is_certificate_agent">{{ __('Certificate agent (SABER)') }}</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="is_designer" value="1" id="f-is_designer" @checked(old('is_designer', $party?->is_designer))>
+                    <label class="form-check-label" for="f-is_designer">{{ __('Designer') }}</label>
+                </div>
             </div>
             @if($canSeeBank)
                 <div class="col-12">
@@ -132,10 +170,10 @@
 
 @if($section(PartyKind::Shipping) !== null)
     <fieldset class="app-docform__section {{ $section(PartyKind::Shipping) }}" data-kind-section="shipping">
-        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping company details') }}</legend>
+        <legend class="app-docform__legend"><i class="bi {{ PartyKind::Shipping->icon() }}" aria-hidden="true"></i>{{ __('Shipping agent details') }}</legend>
         <div class="row g-3">
             <div class="col-md-6">
-                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping company'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
+                @include('parties._select', ['name' => 'shipping_kind', 'label' => __('Kind of shipping agent'), 'options' => $options['shipping_company_kind'], 'value' => $party?->shipping_kind])
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="tracking_url_template">{{ __('Tracking address') }}</label>

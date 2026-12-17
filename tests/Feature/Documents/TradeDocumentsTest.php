@@ -81,7 +81,7 @@ class TradeDocumentsTest extends TestCase
         $manager = User::where('email', 'manager@example.test')->sole();
 
         $this->actingAs($manager)->get(route('supplier-orders.contract', $order))->assertOk()
-            ->assertSee('PURCHASE CONTRACT')->assertSee('采购合同')->assertSee('义乌明亮家居用品厂')->assertSee('CNY 3.10')
+            ->assertSee('ORDER CONTRACT')->assertSee('订货合同')->assertSee('义乌明亮家居用品厂')->assertSee('CNY 3.10')
             ->assertDontSee('Gulf Home Trading LLC')->assertDontSee('$0.875');
         // Whoever may not see supplier prices may not print it.
         $sales = User::where('email', 'sales@example.test')->sole();
@@ -97,7 +97,7 @@ class TradeDocumentsTest extends TestCase
         $manager = User::where('email', 'manager@example.test')->sole();
 
         $this->actingAs($manager)->get(route('containers.commercial-invoice', [$container, 'client' => $client->id]))->assertOk()
-            ->assertSee('COMMERCIAL INVOICE')->assertSee('MSKU7712345')->assertSee('7013.49')->assertSee('$2,520.00')->assertSee('FOB Ningbo')
+            ->assertSee('COMMERCIAL INVOICE')->assertSee('MSKU7712342')->assertSee('7013.49')->assertSee('$2,520.00')->assertSee('FOB Ningbo')
             ->assertDontSee('Yiwu Bright Housewares Factory');
         // A client with nothing in the container has no invoice; neither does whoever cannot see prices.
         $other = Party::where('name', 'Nile Kitchenware Co.')->sole();
@@ -110,7 +110,7 @@ class TradeDocumentsTest extends TestCase
     {
         $this->assertSame('PO', BusinessSetting::current()->supplier_order_prefix);
         $manager = User::factory()->create()->assignRole(Roles::MANAGER);
-        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee(__('Purchase orders'));
-        $this->actingAs($manager)->get(route('proforma-invoices.index'))->assertOk()->assertSee(__('Sales orders (PI)'));
+        $this->actingAs($manager)->get(route('supplier-orders.index'))->assertOk()->assertSee(__('Order contracts'));
+        $this->actingAs($manager)->get(route('proforma-invoices.index'))->assertOk()->assertSee(__('Proforma invoices (PI)'));
     }
 }

@@ -31,6 +31,7 @@ class NumberingService
         'credit_note' => 'credit_note_prefix',
         'debit_note' => 'debit_note_prefix',
         'sourcing' => 'sourcing_prefix',
+        'freight_request' => 'freight_request_prefix',
         'expense_claim' => 'expense_claim_prefix',
         'asset' => 'asset_prefix',
         'sample' => 'sample_prefix',

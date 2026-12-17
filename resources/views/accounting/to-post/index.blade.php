@@ -5,7 +5,7 @@
 @section('content')
 @php
     $fmt = fn ($v) => \App\Services\Accounting\Decimal::format($v);
-    $waiting = $payments->count() + $invoices->count() + $bills->count() + $payrolls->count() + $notes->count() + $claims->count() + $serviceInvoices->count();
+    $waiting = $payments->count() + $invoices->count() + $bills->count() + $payrolls->count() + $notes->count() + $claims->count() + $serviceInvoices->count() + $expenses->count() + $freightBills->count();
     $seesPayroll = auth()->user()->can('payroll.view');
 @endphp
 <x-page-header :title="__('To post')" :eyebrow="__('Accounting')"
@@ -15,7 +15,7 @@
 <div class="row g-3 mb-4 app-kpis">
     <div class="col-6 col-lg-3"><x-kpi :label="__('Payments')" :value="$payments->count()" icon="cash-coin" :tone="$payments->count() ? 'due' : 'done'" /></div>
     <div class="col-6 col-lg-3"><x-kpi :label="__('PIs to invoice')" :value="$invoices->count()" icon="receipt" :tone="$invoices->count() ? 'due' : 'done'" /></div>
-    <div class="col-6 col-lg-3"><x-kpi :label="__('Supplier orders to bill')" :value="$bills->count()" icon="box-seam" :tone="$bills->count() ? 'due' : 'done'" /></div>
+    <div class="col-6 col-lg-3"><x-kpi :label="__('Order contracts to bill')" :value="$bills->count()" icon="box-seam" :tone="$bills->count() ? 'due' : 'done'" /></div>
     <div class="col-6 col-lg-3"><x-kpi :label="__('Awaiting approval')" :value="$awaitingApproval" icon="hourglass-split" :hint="__('Posted once approved')" /></div>
 </div>
 
@@ -88,7 +88,7 @@
 </x-section>
 
 {{-- Supplier bills --}}
-<x-section :title="__('Supplier orders to bill')" icon="box-seam" flush class="mb-4 app-section--wrap">
+<x-section :title="__('Order contracts to bill')" icon="box-seam" flush class="mb-4 app-section--wrap">
     @if($bills->isNotEmpty())
         <x-slot:actions>
             <form method="POST" action="{{ route('accounting.to-post.bills') }}">@csrf <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all" aria-hidden="true"></i>{{ __('Post all') }}</button></form>
@@ -109,7 +109,7 @@
                     <td class="text-end"><form id="bill-{{ $order->id }}" method="POST" action="{{ route('accounting.to-post.bill', $order) }}">@csrf <button class="btn btn-sm btn-light">{{ __('Post') }}</button></form></td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No fully received supplier order is waiting to be billed.') }}</div></td></tr>
+                <tr><td colspan="6" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No fully received order contract is waiting to be billed.') }}</div></td></tr>
             @endforelse
             </tbody>
         </table>
@@ -209,6 +209,63 @@
     </div>
 </x-section>
 
+{{-- S7 2.6: delivery, packing, labels at a receipt paid by the supplier, owed to them. --}}
+<x-section :title="__('Expenses paid by suppliers to post')" icon="truck-flatbed" flush class="mb-4 app-section--wrap">
+    @if($expenses->isNotEmpty())
+        <x-slot:actions>
+            <form method="POST" action="{{ route('accounting.to-post.expenses') }}">@csrf <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all" aria-hidden="true"></i>{{ __('Post all') }}</button></form>
+        </x-slot:actions>
+    @endif
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th scope="col">{{ __('Order contract') }}</th><th scope="col">{{ __('Supplier') }}</th><th scope="col">{{ __('For') }}</th><th scope="col">{{ __('Date') }}</th><th scope="col" class="text-end">{{ __('Amount') }}</th><th scope="col"><span class="visually-hidden">{{ __('Post') }}</span></th></tr></thead>
+            <tbody>
+            @forelse($expenses as $expense)
+                <tr>
+                    <td class="text-nowrap">@can('supplier_orders.view')<a href="{{ route('supplier-orders.show', $expense->supplier_order_id) }}#expenses" class="app-ltr fw-semibold">{{ $expense->supplierOrder?->number }}</a>@else<span class="app-ltr">{{ $expense->supplierOrder?->number }}</span>@endcan</td>
+                    <td><bdi>{{ $expense->supplier?->name }}</bdi></td>
+                    <td>{{ $expense->kindLabel() }}@if($expense->description)<div class="small text-muted">{{ $expense->description }}</div>@endif</td>
+                    <td><span class="app-num">{{ $expense->incurred_on?->toDateString() }}</span></td>
+                    <td class="app-figcell"><span class="app-num app-fig">{{ $fmt($expense->amount) }}</span><span class="app-unit">{{ $expense->currency }}</span></td>
+                    <td class="text-end"><form method="POST" action="{{ route('accounting.to-post.expense', $expense) }}">@csrf <button class="btn btn-sm btn-light">{{ __('Post') }}</button></form></td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No expense paid by a supplier is waiting to be posted.') }}</div></td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+</x-section>
+
+{{-- S7 2.12: the containers' freight bills, to the shipping agents' statements as payable. --}}
+<x-section :title="__('Freight bills to post')" icon="water" flush class="mb-4 app-section--wrap" id="freight-bills">
+    @if($freightBills->isNotEmpty())
+        <x-slot:actions>
+            <form method="POST" action="{{ route('accounting.to-post.freight-bills') }}">@csrf <button class="btn btn-sm btn-primary"><i class="bi bi-check2-all" aria-hidden="true"></i>{{ __('Post all') }}</button></form>
+        </x-slot:actions>
+    @endif
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th scope="col">{{ __('Container') }}</th><th scope="col">{{ __('Shipping agent') }}</th><th scope="col">{{ __('Bill') }}</th><th scope="col">{{ __('Date') }}</th><th scope="col" class="text-end">{{ __('Inland freight') }}</th><th scope="col" class="text-end">{{ __('Sea freight') }}</th><th scope="col"><span class="visually-hidden">{{ __('Post') }}</span></th></tr></thead>
+            <tbody>
+            @forelse($freightBills as $bill)
+                <tr>
+                    <td class="text-nowrap">@can('containers.view')<a href="{{ route('containers.show', $bill->container_id) }}#freight" class="app-ltr fw-semibold">{{ $bill->container?->container_no ?: '#'.$bill->container_id }}</a>@else<span class="app-ltr">{{ $bill->container?->container_no ?: '#'.$bill->container_id }}</span>@endcan</td>
+                    <td><bdi>{{ $bill->agent?->name }}</bdi></td>
+                    <td><span class="app-ltr">{{ $bill->bill_no ?: '—' }}</span></td>
+                    <td><span class="app-num">{{ $bill->bill_date->toDateString() }}</span></td>
+                    <td class="app-figcell">@if($bill->inland_amount !== null)<span class="app-num app-fig">{{ $fmt($bill->inland_amount) }}</span><span class="app-unit">{{ $bill->inland_currency }}</span>@else — @endif</td>
+                    <td class="app-figcell">@if($bill->sea_amount !== null)<span class="app-num app-fig">{{ $fmt($bill->sea_amount) }}</span><span class="app-unit">{{ $bill->sea_currency }}</span>@else — @endif</td>
+                    <td class="text-end"><form method="POST" action="{{ route('accounting.to-post.freight-bill', $bill) }}">@csrf <button class="btn btn-sm btn-light">{{ __('Post') }}</button></form></td>
+                </tr>
+            @empty
+                <tr><td colspan="7" class="p-0"><div class="app-panel-empty"><i class="bi bi-check-circle" aria-hidden="true"></i>{{ __('No freight bill is waiting to be posted.') }}</div></td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+</x-section>
+
 {{-- Staff expense claims (spec §5.8). --}}
 <x-section :title="__('Expense claims to post')" icon="receipt-cutoff" flush class="mb-4 app-section--wrap">
     @if($claims->isNotEmpty())
@@ -240,10 +297,10 @@
 {{-- Shipping company bill --}}
 <form method="POST" action="{{ route('accounting.to-post.shipping-bill') }}" class="app-form">
     @csrf
-    <x-section :title="__('A shipping company\'s bill')" icon="truck" :subtitle="__('Posted at once, with no document behind it.')">
+    <x-section :title="__('A shipping agent\'s bill')" icon="truck" :subtitle="__('Posted at once, with no document behind it.')">
         <div class="row g-3">
             <div class="col-md-4">
-                <label class="form-label" for="shipping_company_id">{{ __('Shipping company') }}<span class="app-req" aria-hidden="true">*</span></label>
+                <label class="form-label" for="shipping_company_id">{{ __('Shipping agent') }}<span class="app-req" aria-hidden="true">*</span></label>
                 <select id="shipping_company_id" name="shipping_company_id" class="form-select @error('shipping_company_id') is-invalid @enderror" required>
                     <option value="">—</option>
                     @foreach($shippingCompanies as $company)

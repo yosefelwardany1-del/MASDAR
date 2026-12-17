@@ -25,7 +25,8 @@ class Party extends Model
     {
         return [
             'is_client' => 'boolean', 'is_supplier' => 'boolean', 'is_shipping' => 'boolean',
-            'active' => 'boolean', 'deposit_percent' => 'decimal:2',
+            'is_certificate_agent' => 'boolean', 'is_designer' => 'boolean',
+            'active' => 'boolean', 'deposit_percent' => 'decimal:2', 'latitude' => 'decimal:6', 'longitude' => 'decimal:6',
         ];
     }
 

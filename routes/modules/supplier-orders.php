@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\SupplierOrders\GoodsReceiptController;
+use App\Http\Controllers\SupplierOrders\OperationExpenseController;
 use App\Http\Controllers\SupplierOrders\OrderStepController;
 use App\Http\Controllers\SupplierOrders\SupplierEvaluationController;
 use App\Http\Controllers\SupplierOrders\SupplierOrderController;
@@ -18,9 +19,13 @@ Route::post('supplier-orders', [SupplierOrderController::class, 'store'])->middl
 Route::prefix('supplier-orders/{supplierOrder}')->whereNumber('supplierOrder')->name('supplier-orders.')->group(function () {
     Route::get('contract', [SupplierOrderController::class, 'contract'])->middleware('can:supplier_orders.view')->name('contract');
     Route::get('/', [SupplierOrderController::class, 'show'])->middleware('can:supplier_orders.view')->name('show');
+    // S7 2.5: ask the factory for the order's samples before or after production (samples.edit).
+    Route::post('samples', [SupplierOrderController::class, 'requestSamples'])->middleware('can:samples.edit')->name('samples.request');
 
     Route::middleware('can:supplier_orders.edit')->group(function () {
         Route::put('/', [SupplierOrderController::class, 'update'])->name('update');
+        // S7 2.6: ask the factory for the packing photos and shipping marks (a notice).
+        Route::post('marks', [SupplierOrderController::class, 'requestMarks'])->name('marks.request');
         Route::post('delivery-date', [SupplierOrderController::class, 'changeDeliveryDate'])->name('delivery-date');
         Route::put('merchandiser', [SupplierOrderController::class, 'assignMerchandiser'])->name('merchandiser');
         Route::post('complete', [SupplierOrderController::class, 'complete'])->name('complete');
@@ -42,3 +47,6 @@ Route::get('goods-receipts', [GoodsReceiptController::class, 'index'])->middlewa
 Route::get('goods-receipts/in-the-warehouse', [GoodsReceiptController::class, 'stock'])->middleware('can:goods_receipts.view')->name('goods-receipts.stock');
 Route::post('goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('can:goods_receipts.edit')->name('goods-receipts.store');
 Route::post('goods-receipts/{receipt}/correct', [GoodsReceiptController::class, 'correct'])->whereNumber('receipt')->middleware('can:goods_receipts.edit')->name('goods-receipts.correct');
+// S7 2.6: expenses at receipt, with who paid (the writer checks goods_receipts.edit or supplier_orders.edit).
+Route::post('operation-expenses', [OperationExpenseController::class, 'store'])->name('operation-expenses.store');
+Route::post('operation-expenses/{expense}/void', [OperationExpenseController::class, 'void'])->whereNumber('expense')->name('operation-expenses.void');

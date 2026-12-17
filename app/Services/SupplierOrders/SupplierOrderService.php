@@ -4,16 +4,22 @@ namespace App\Services\SupplierOrders;
 
 use App\Models\BusinessSetting;
 use App\Models\Party;
+use App\Models\PartyNotice;
 use App\Models\PiLine;
 use App\Models\ProformaInvoice;
 use App\Models\SupplierOrder;
 use App\Models\SupplierOrderDateChange;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
+use App\Services\Notices\NoticeService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Numbering\NumberingService;
+use App\Services\Workflow\ClosedRecords;
+use App\Support\Access\Visibility;
 use App\Support\Audit\AuditTrail;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -23,17 +29,38 @@ use Illuminate\Validation\ValidationException;
 /**
  * The only writer of supplier_orders, supplier_order_lines and supplier_order_date_changes
  * (spec §5.3). A supplier order is one factory's part of a client order: its lines are PI lines
- * at the supplier's price, taken from an issued (accepted, confirmed) PI. A PI line is ordered
+ * at the supplier's price, taken from a confirmed PI (or an issued one, by a setting). A PI line is ordered
  * once across its revisions (trigger). The promised delivery date is never overwritten without a
  * date-change row, so slippage can be measured. Every write is audited in its transaction.
  */
 class SupplierOrderService
 {
-    /** A PI's lines can be ordered once the client has it (spec §5.2 workflow). */
-    public const PI_STATUSES = ['issued', 'accepted', 'confirmed'];
+    /**
+     * The PI statuses whose lines can be ordered (B01): a confirmed PI — the sales order, its
+     * deposit in — or, when the business orders before the deposit, any issued PI.
+     *
+     * @return list<string>
+     */
+    public static function orderablePiStatuses(): array
+    {
+        return BusinessSetting::current()->orders_from_issued_pi ? ['issued', 'accepted', 'confirmed'] : ['confirmed'];
+    }
+
+    /** Why a PI of another status cannot be ordered from, in the words of the rule in force. */
+    public static function notOrderableMessage(): string
+    {
+        return BusinessSetting::current()->orders_from_issued_pi
+            ? __('Only an issued, accepted or confirmed PI can be ordered from.')
+            : __('Order contracts are made from a confirmed PI: confirm the client\'s deposit first.');
+    }
+
+    public static function isOrderable(ProformaInvoice $pi): bool
+    {
+        return in_array($pi->status, self::orderablePiStatuses(), true);
+    }
 
     /** The header fields a person edits (the delivery date and merchandiser have their own writers). */
-    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'notes'];
+    public const HEADER_FIELDS = ['confirmation_date', 'currency', 'deposit_percent', 'payment_terms', 'payment_days', 'notes', 'load_from'];
 
     public function __construct(private NumberingService $numbers) {}
 
@@ -72,7 +99,7 @@ class SupplierOrderService
     public function piQueryWithUnassignedLines(): Builder
     {
         return ProformaInvoice::query()
-            ->whereIn('status', self::PI_STATUSES)
+            ->whereIn('status', self::orderablePiStatuses())
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('pi_lines')
                 ->whereColumn('pi_lines.proforma_invoice_id', 'proforma_invoices.id')
                 ->whereRaw('pi_lines.id NOT IN ('.self::blockedLineIdsSql().')'));
@@ -178,6 +205,11 @@ class SupplierOrderService
             if (array_key_exists('currency', $values) && $values['currency'] === null) {
                 throw ValidationException::withMessages(['currency' => __('Pick a currency.')]);
             }
+            // S7 2.7: once goods are in, the payment term stays set (it dates what is due).
+            if (array_key_exists('payment_days', $values) && $values['payment_days'] === null && $order->payment_days !== null
+                && DB::table('goods_receipts as g')->join('supplier_order_lines as l', 'l.id', '=', 'g.supplier_order_line_id')->where('l.supplier_order_id', $order->id)->exists()) {
+                throw ValidationException::withMessages(['payment_days' => __('Goods are received on this order: its payment term stays set.')]);
+            }
 
             $old = $order->only($fields);
             $order->update($values);
@@ -185,6 +217,51 @@ class SupplierOrderService
 
             return $order;
         });
+    }
+
+    /**
+     * S7 2.7: the payment term, asked for when the first goods are received if it was not set on
+     * the order before. Called by GoodsReceiptService inside its transaction.
+     */
+    public function setPaymentDays(SupplierOrder $order, int $days, User $by): SupplierOrder
+    {
+        if ($days < 0 || $days > 365) {
+            throw ValidationException::withMessages(['payment_days' => __('The payment term is between 0 and 365 days.')]);
+        }
+        $old = $order->only('payment_days');
+        $order->update(['payment_days' => $days]);
+        AuditTrail::record('updated', $order, $old, ['payment_days' => $days]);
+
+        return $order;
+    }
+
+    /**
+     * S7 2.6: ask the factory for the packing photos and shipping marks still missing (a notice in
+     * its language, once a day per order). Only those who see suppliers write to one.
+     */
+    public function askForMarks(SupplierOrder $order, User $by): PartyNotice
+    {
+        if (! $by->can('supplier_orders.edit') || ! Visibility::canSeeSupplierPrices($by)) {
+            throw new AuthorizationException(__('You may not do this.'));
+        }
+        $gates = app(ReceiptGates::class);
+        $missing = $gates->missingMarks($order);
+        $lines = $gates->linesNeedingMarks($order);
+        if ($lines->isEmpty() || $missing === []) {
+            throw ValidationException::withMessages(['marks' => __('Nothing is missing: both are filed.')]);
+        }
+        $factory = $order->supplier()->firstOrFail();
+        $chinese = NoticeService::localeFor($factory) === 'zh_CN';
+        $items = $lines->map(fn ($l) => $l->piLine?->product
+            ? trim($l->piLine->product->code.' '.($chinese && filled($l->piLine->product->name_local) ? $l->piLine->product->name_local : $l->piLine->product->name))
+            : (string) $l->piLine?->description)->unique()->implode('; ');
+        $what = match (true) {
+            count($missing) === 2 => Text::of('Please send the packing photos and the shipping marks for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+            $missing === ['packing_photos'] => Text::of('Please send the packing photos for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+            default => Text::of('Please send the shipping marks for order contract :number: :items.', ['number' => $order->number, 'items' => $items]),
+        };
+
+        return app(NoticeService::class)->notify($factory, 'marks_request', $what, $order, 'marks_request:'.$order->id.':'.now()->toDateString(), $by);
     }
 
     /**
@@ -286,7 +363,11 @@ class SupplierOrderService
      */
     public function reopen(SupplierOrder $order, User $by, ?string $reason = null): SupplierOrder
     {
-        return DB::transaction(function () use ($order, $reason) {
+        // S7 section 6: a closed order contract opens again only with a reason (held by PostgreSQL too).
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->assertReason($reason, __('Give the reason for reopening this order contract.'), 'reason');
+
+        return $closed->withReason($reason, function () use ($order, $reason) {
             $order = $this->moveStatus($order, ['completed', 'cancelled'], 'open', 'reopened', $reason);
             try {
                 $taken = SupplierOrderLine::query()->where('supplier_order_id', $order->id)->whereNotNull('released_at')->update(['released_at' => null]);
@@ -329,8 +410,8 @@ class SupplierOrderService
     private function lockOrderablePi(ProformaInvoice $pi): ProformaInvoice
     {
         $pi = ProformaInvoice::query()->whereKey($pi->id)->lockForUpdate()->firstOrFail();
-        if (! in_array($pi->status, self::PI_STATUSES, true)) {
-            throw ValidationException::withMessages(['pi' => __('Only an issued, accepted or confirmed PI can be ordered from.')]);
+        if (! self::isOrderable($pi)) {
+            throw ValidationException::withMessages(['pi' => self::notOrderableMessage()]);
         }
 
         return $pi;
@@ -365,7 +446,7 @@ class SupplierOrderService
         }
         $user = User::query()->whereKey($userId)->where('status', 'active')->first();
         if (! $user || ! $user->can('supplier_orders.edit')) {
-            throw ValidationException::withMessages(['merchandiser_id' => __('The merchandiser must be an active user who may edit supplier orders.')]);
+            throw ValidationException::withMessages(['merchandiser_id' => __('The merchandiser must be an active user who may edit order contracts.')]);
         }
 
         return $user;
@@ -397,7 +478,7 @@ class SupplierOrderService
         foreach ($lines as $lineId => $price) {
             $line = $available->get((int) $lineId);
             if (! $line) {
-                throw ValidationException::withMessages(['lines' => __('A line you picked is already on a supplier order or is not on this PI. Reload the page.')]);
+                throw ValidationException::withMessages(['lines' => __('A line you picked is already on an order contract or is not on this PI. Reload the page.')]);
             }
             $price = $this->blankToNull($price) ?? $line->supplier_price;
             if ($price === null || ! is_numeric($price) || bccomp((string) $price, '0', 4) < 0) {
@@ -454,8 +535,8 @@ class SupplierOrderService
 
         app(NotificationService::class)->send(
             $recipients,
-            __('Delivery date moved: :number', ['number' => $order->number]),
-            __(':name moved the delivery date of :number from :old to :new. Reason: :reason', [
+            Text::of('Delivery date moved: :number', ['number' => $order->number]),
+            Text::of(':name moved the delivery date of :number from :old to :new. Reason: :reason', [
                 'name' => $by->name,
                 'number' => $order->number,
                 'old' => $change->old_date?->toDateString() ?? '—',

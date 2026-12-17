@@ -2,13 +2,16 @@
 
 namespace App\Services\Accounting;
 
+use App\Models\ContainerFreightBill;
 use App\Models\ExpenseClaim;
+use App\Models\OperationExpense;
 use App\Models\Payment;
 use App\Models\PayrollRun;
 use App\Models\ProformaInvoice;
 use App\Models\ServiceInvoice;
 use App\Models\SupplierOrder;
 use App\Models\TradeNote;
+use App\Services\Finance\PaymentQueries;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
@@ -31,10 +34,14 @@ class PostingQueue
             ->get();
     }
 
-    /** Outgoing payments not posted because they still wait for a manager's approval. */
+    /**
+     * Outgoing payments not posted because they still wait for a manager's approval — the one rule
+     * every screen counts by (B17): a payment withdrawn before approval, and its withdrawal row, wait
+     * for nothing.
+     */
     public function awaitingApproval(): int
     {
-        return Payment::query()->whereNotIn('id', $this->ledger->effectivePayments()->select('payments.id'))->count();
+        return app(PaymentQueries::class)->whereAwaitingApproval(Payment::query())->count();
     }
 
     /** Confirmed, current PIs with no client_invoice yet — on this revision or, unreversed, on another. */
@@ -112,6 +119,26 @@ class PostingQueue
             ->orderBy('id')->get();
     }
 
+    /** Expenses a supplier paid at a receipt or a loading, not voided, with no entry yet (S7 2.6). */
+    public function operationExpenses(): Collection
+    {
+        return OperationExpense::query()->where('paid_by', 'supplier')->whereNull('voided_at')
+            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('journal_entries as e')
+                ->where('e.source_type', PostingService::SOURCE_OPERATION_EXPENSE)->whereColumn('e.source_id', 'operation_expenses.id'))
+            ->with(['supplier', 'supplierOrder'])
+            ->orderBy('incurred_on')->orderBy('id')->get();
+    }
+
+    /** Containers' freight bills from their shipping agents, not voided, with no entry yet (S7 2.12). */
+    public function freightBills(): Collection
+    {
+        return ContainerFreightBill::query()->whereNull('voided_at')
+            ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('journal_entries as e')
+                ->where('e.source_type', PostingService::SOURCE_FREIGHT_BILL)->whereColumn('e.source_id', 'container_freight_bills.id'))
+            ->with(['agent', 'container'])
+            ->orderBy('bill_date')->orderBy('id')->get();
+    }
+
     /** Issued service invoices with no entry yet (spec §5.8). */
     public function serviceInvoices(): Collection
     {
@@ -120,5 +147,13 @@ class PostingQueue
                 ->where('e.source_type', PostingService::SOURCE_SERVICE_INVOICE)->whereColumn('e.source_id', 'service_invoices.id'))
             ->with('client')->withSum('lines', 'amount')
             ->orderBy('issued_on')->orderBy('id')->get();
+    }
+
+    /** S7 section 4: how many documents wait to be posted, over every list of the queue. */
+    public function waitingCount(): int
+    {
+        return $this->payments()->count() + $this->invoices()->count() + $this->bills()->count() + $this->payrolls()->count()
+            + $this->tradeNotes()->count() + $this->expenseClaims()->count() + $this->serviceInvoices()->count()
+            + $this->operationExpenses()->count() + $this->freightBills()->count();
     }
 }

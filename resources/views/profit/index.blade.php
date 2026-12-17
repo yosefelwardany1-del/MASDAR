@@ -14,7 +14,7 @@
 @endphp
 
 @section('content')
-<x-page-header :title="__('Profit')" :eyebrow="__('Finance')" :subtitle="__('What each sales order earns: sales less the factory\'s price, its share of freight and its other costs.')">
+<x-page-header :title="__('Profit')" :eyebrow="__('Finance')" :subtitle="__('What each PI earns: sales less the factory\'s price, its share of freight and its other costs.')">
     <x-slot:actions>
         <a href="{{ request()->fullUrlWithQuery(['format' => 'csv']) }}" class="btn btn-light"><i class="bi bi-download" aria-hidden="true"></i>{{ __('Download CSV') }}</a>
     </x-slot:actions>
@@ -43,7 +43,7 @@
 
 @include('profit._split-note')
 
-<x-section :title="__('Sales orders')" icon="receipt" flush>
+<x-section :title="__('Proforma invoices')" icon="receipt" flush>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 app-ledger">
             <thead><tr>
@@ -77,7 +77,7 @@
                     @endif
                 </tr>
             @empty
-                <tr><td colspan="8" class="p-0"><x-empty icon="receipt" :title="__('No sales order in these dates.')" :text="__('Issued and confirmed PIs show here, by the date they were confirmed (or issued).')" /></td></tr>
+                <tr><td colspan="8" class="p-0"><x-empty icon="receipt" :title="__('No PI in these dates.')" :text="__('Issued and confirmed PIs show here, by the date they were confirmed (or issued).')" /></td></tr>
             @endforelse
             </tbody>
         </table>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('Container follow-up'))
+@section('title', __('Containers'))
 
 @section('content')
 @php
@@ -16,14 +16,16 @@
     $soonCount = collect($flags)->filter(fn ($f) => isset($f['soon']))->count();
 @endphp
 
-<x-page-header :title="__('Container follow-up')" :subtitle="__('Where every container is, what is inside, how full it is and when it lands.')">
+<x-page-header :title="__('Containers')" :subtitle="__('Where every container is, what is inside, how full it is and when it lands.')">
     <x-slot:meta>
         <span class="app-pill"><i class="bi bi-boxes" aria-hidden="true"></i>{{ trans_choice('{0} No containers|{1} :count container|[2,*] :count containers', $containers->total(), ['count' => $containers->total()]) }}</span>
         @if($lateCount)<span class="app-pill app-pill--late"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ trans_choice('{1} :count late on this page|[2,*] :count late on this page', $lateCount, ['count' => $lateCount]) }}</span>@endif
         @if($soonCount)<span class="app-pill app-pill--due"><i class="bi bi-clock" aria-hidden="true"></i>{{ trans_choice('{1} :count arriving soon|[2,*] :count arriving soon', $soonCount, ['count' => $soonCount]) }}</span>@endif
     </x-slot:meta>
     <x-slot:actions>
+        <a href="{{ route('containers.index', ['export' => 'xlsx'] + array_filter($filters)) }}" class="btn btn-light"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i>{{ __('Export to Excel') }}</a>
         <a href="{{ route('shipments.index') }}" class="btn btn-light"><i class="bi bi-truck" aria-hidden="true"></i>{{ __('Shipments') }}</a>
+        <a href="{{ route('freight-requests.index') }}" class="btn btn-light"><i class="bi bi-currency-exchange" aria-hidden="true"></i>{{ __('Freight requests') }}</a>
         @can('containers.edit')
             <a href="{{ route('shipments.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('New shipment') }}</a>
         @endcan
@@ -38,8 +40,8 @@
             <option value="{{ $code }}" @selected($filters['status'] === (string) $code)>{{ $name }}</option>
         @endforeach
     </select>
-    <select name="shipping_company_id" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Shipping company') }}">
-        <option value="">{{ __('All shipping companies') }}</option>
+    <select name="shipping_company_id" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Shipping agent') }}">
+        <option value="">{{ __('All shipping agents') }}</option>
         @foreach($companies as $company)
             <option value="{{ $company->id }}" @selected($filters['shipping_company_id'] === $company->id)>{{ $company->name }}</option>
         @endforeach
@@ -99,14 +101,14 @@
     <div class="app-card d-none d-md-block">
         <div class="table-responsive app-board app-fu-board">
             <table class="table align-middle mb-0 table-hover">
-                <caption class="visually-hidden">{{ __('Container follow-up') }}</caption>
+                <caption class="visually-hidden">{{ __('Containers') }}</caption>
                 <thead><tr>
                     <th scope="col">{{ __('Container') }}</th>
                     <th scope="col">{{ __('Status') }}</th>
                     <th scope="col">{{ __('Route') }} · {{ __('ETA') }}</th>
                     <th scope="col">{{ __('Fill') }}</th>
                     <th scope="col">{{ __('Clients') }}</th>
-                    <th scope="col">{{ __('Shipping company') }}</th>
+                    <th scope="col">{{ __('Shipping agent') }}</th>
                     <th scope="col" class="text-center"><i class="bi bi-paperclip" title="{{ __('Attachments') }}" aria-hidden="true"></i><span class="visually-hidden">{{ __('Attachments') }}</span></th>
                 </tr></thead>
                 <tbody>

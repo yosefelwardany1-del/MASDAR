@@ -7,6 +7,7 @@ use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\PartyContact;
 use App\Models\User;
+use App\Services\Crm\CrmQueries;
 use App\Services\Numbering\NumberingService;
 use App\Support\Audit\AuditTrail;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,10 @@ class PartyService
         'country', 'city', 'address', 'currency', 'account_manager_id', 'source', 'stage',
         'deposit_percent', 'default_destination', 'factory_address', 'products_note',
         'bank_details', 'notes', 'active', 'tracking_url_template',
+        // S7 (spec §5.10): the language notices are written in; a supplier who is a certificate agent or a designer.
+        'language', 'is_certificate_agent', 'is_designer',
+        // S7 2.9: where a factory is, to suggest the orders of factories nearby for an FOB container.
+        'latitude', 'longitude',
     ];
 
     public const CONTACT_FIELDS = ['name', 'role', 'phone', 'whatsapp', 'wechat', 'email', 'is_primary', 'notes'];
@@ -127,7 +132,7 @@ class PartyService
         if (! $row) {
             throw ValidationException::withMessages(['stage' => __('Choose a stage from the list.')]);
         }
-        if ((int) ($row->meta['from_documents'] ?? 0) === 1) {
+        if (CrmQueries::isDocumentStage($row->code, $row)) {
             throw ValidationException::withMessages(['stage' => __(':stage follows the documents: it is reached by issuing, confirming and shipping the client\'s PI, not set by hand.', ['stage' => $row->displayName()])]);
         }
     }

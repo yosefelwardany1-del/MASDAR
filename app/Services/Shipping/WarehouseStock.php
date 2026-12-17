@@ -15,6 +15,26 @@ use Illuminate\Support\Facades\DB;
  */
 class WarehouseStock
 {
+    /**
+     * What a client has in the warehouses now (received less loaded), at the PI lines' CBM and KG
+     * per carton; not limited by who asks (the client is told it).
+     *
+     * @return array{cartons: string, cbm: string, kg: string}
+     */
+    public function totalsForClient(int $clientId): array
+    {
+        $row = DB::table('supplier_order_lines as sol')
+            ->join('pi_lines as pl', 'pl.id', '=', 'sol.pi_line_id')
+            ->join('proforma_invoices as pi', 'pi.id', '=', 'pl.proforma_invoice_id')
+            ->where('pi.client_id', $clientId)
+            ->selectRaw('COALESCE(SUM(s.n), 0) AS cartons, COALESCE(SUM(s.n * pl.cbm_per_carton), 0) AS cbm, COALESCE(SUM(s.n * pl.kg_per_carton), 0) AS kg')
+            ->crossJoin(DB::raw('LATERAL (SELECT COALESCE((SELECT SUM(g.cartons) FROM goods_receipts g WHERE g.supplier_order_line_id = sol.id), 0)
+                - COALESCE((SELECT SUM(c.cartons) FROM container_loads c WHERE c.supplier_order_line_id = sol.id), 0) AS n) AS s'))
+            ->first();
+
+        return ['cartons' => (string) $row->cartons, 'cbm' => (string) $row->cbm, 'kg' => (string) $row->kg];
+    }
+
     public function lines(User $user): Collection
     {
         $received = DB::table('goods_receipts')->groupBy('supplier_order_line_id')

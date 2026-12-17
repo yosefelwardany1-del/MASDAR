@@ -11,7 +11,10 @@ use App\Models\Lookup;
 use App\Models\SupplierOrderLine;
 use App\Models\User;
 use App\Services\SupplierOrders\OrderStepService;
+use App\Services\Workflow\ClosedRecords;
 use App\Support\Audit\AuditTrail;
+use App\Support\Database\Refusal;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +33,7 @@ class ContainerTrackingService
      * Records a status of $container. Going back along the path is allowed only as a
      * correction naming the event it corrects.
      *
-     * @param  array{status: string, happened_at: string, place?: ?string, note?: ?string, corrects_event_id?: ?int}  $data
+     * @param  array{status: string, happened_at: string, place?: ?string, note?: ?string, corrects_event_id?: ?int, warnings_seen?: bool}  $data
      */
     public function recordStatus(Container $container, array $data, User $by): ContainerEvent
     {
@@ -42,19 +45,45 @@ class ContainerTrackingService
         if ($newSort === null) {
             throw ValidationException::withMessages(['status' => __('Unknown container status.')]);
         }
+        // B15: a status is recorded once it has happened, by the company's clock.
+        $at = CarbonImmutable::parse((string) $data['happened_at'], config('app.timezone'));
+        if ($at->gt(CarbonImmutable::now())) {
+            throw ValidationException::withMessages(['happened_at' => __('A status is recorded once it has happened: the date and time cannot be in the future.')]);
+        }
         if ($corrects !== null) {
             if (! ContainerEvent::query()->whereKey($corrects)->where('container_id', $container->id)->exists()) {
                 throw ValidationException::withMessages(['corrects_event_id' => __('A correction must name an event of this container.')]);
             }
         } else {
-            $lastSort = DB::table('container_events as e')
+            $last = DB::table('container_events as e')
                 ->join('lookups as l', fn ($j) => $j->on('l.code', '=', 'e.status')->where('l.list', 'container_status'))
                 ->where('e.container_id', $container->id)
                 ->orderByDesc('e.id')
-                ->value('l.sort');
-            if ($lastSort !== null && (int) $newSort < (int) $lastSort) {
+                ->first(['l.sort', 'e.status', 'e.happened_at']);
+            if ($last !== null && (int) $newSort < (int) $last->sort) {
                 throw ValidationException::withMessages(['status' => $backwards]);
             }
+            // B15: a status is recorded once, and not dated before the one before it.
+            if ($last !== null && (int) $newSort === (int) $last->sort) {
+                throw ValidationException::withMessages(['status' => __('The container is already :status.', ['status' => Lookup::label('container_status', $status)])]);
+            }
+            if ($last !== null && $at->lt(CarbonImmutable::parse($last->happened_at))) {
+                throw ValidationException::withMessages(['happened_at' => __('This is earlier than the status before it (:date). Check the date, or record it as a correction.', [
+                    'date' => CarbonImmutable::parse($last->happened_at)->timezone(config('app.timezone'))->format('Y-m-d H:i'),
+                ])]);
+            }
+            // B15: from "Loaded & sealed" on, the container holds goods.
+            $sealedSort = Lookup::query()->where('list', 'container_status')->where('code', 'loaded_sealed')->value('sort');
+            $loaded = (string) DB::table('container_loads')->where('container_id', $container->id)->sum('cartons');
+            if ($sealedSort !== null && (int) $newSort >= (int) $sealedSort && bccomp($loaded, '0', 4) <= 0) {
+                throw ValidationException::withMessages(['status' => __('Nothing is loaded in this container yet. Load its goods before marking it :status.', ['status' => Lookup::label('container_status', $status)])]);
+            }
+        }
+        // S7 2.12: "On board" waits for the SC (when needed) and the proofs of the loading expenses.
+        $gates = app(ShippedGates::class);
+        if ($gates->crossesBoard($container, $status)) {
+            // The screen says whether its warnings were read; a caller without one (an import, the demo) passes them.
+            $gates->onBoard($container)->assert((bool) ($data['warnings_seen'] ?? true));
         }
 
         try {
@@ -83,6 +112,9 @@ class ContainerTrackingService
             if ($e->getCode() === '23514') {
                 throw ValidationException::withMessages(['status' => $backwards]);
             }
+            if ($e->getCode() === 'P0001') {
+                throw ValidationException::withMessages(['status' => Refusal::message($e)]);
+            }
             throw $e;
         }
     }
@@ -97,12 +129,15 @@ class ContainerTrackingService
      *
      * @return array{load: ContainerLoad, warnings: list<string>}
      */
-    public function load(Container $container, SupplierOrderLine $line, string $cartons, string $loadedOn, User $by): array
+    public function load(Container $container, SupplierOrderLine $line, string $cartons, string $loadedOn, User $by, ?string $reason = null): array
     {
         $cartons = trim($cartons);
         if (! Num::isPositive($cartons)) {
             throw ValidationException::withMessages(['cartons' => __('Enter the number of cartons to load, more than zero.')]);
         }
+        // S7 section 6: a container on board takes goods only with a permission and a reason.
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->containerShipped($container) ? $closed->assertMayChangeContainer($by, $reason) : null;
         $line->loadMissing('supplierOrder', 'piLine.proformaInvoice');
         $order = $line->supplierOrder;
         $shipment = $container->shipment;
@@ -110,6 +145,8 @@ class ContainerTrackingService
         if (! $this->queries->isBooked($shipment, $order)) {
             throw ValidationException::withMessages(['supplier_order_line_id' => __('Book the order :order on this shipment before loading it.', ['order' => $order->number])]);
         }
+        // S7 2.10: another client's goods need both permissions; a tax-refund order its tax invoice.
+        app(LoadingGates::class)->load($container, $line)->assert(true, 'supplier_order_line_id');
 
         $exception = null;
         if (BusinessSetting::current()->block_loading_unpaid) {
@@ -125,7 +162,7 @@ class ContainerTrackingService
         }
 
         try {
-            $load = DB::transaction(function () use ($container, $line, $order, $shipment, $cartons, $loadedOn, $by, $exception) {
+            $load = $closed->withReason($reason, function () use ($container, $line, $order, $shipment, $cartons, $loadedOn, $by, $exception, $reason) {
                 $load = ContainerLoad::create([
                     'container_id' => $container->id,
                     'supplier_order_line_id' => $line->id,
@@ -136,7 +173,7 @@ class ContainerTrackingService
                 AuditTrail::record('loaded', $container, [], [
                     'load_id' => $load->id, 'supplier_order_line_id' => $line->id, 'supplier_order' => $order->number,
                     'cartons' => $cartons, 'loaded_on' => $loadedOn,
-                ]);
+                ] + ($reason !== null ? ['reason' => $reason] : []));
                 if ($exception !== null) {
                     AuditTrail::record('loading_exception', $container, [], [
                         'load_id' => $load->id, 'supplier_order_line_id' => $line->id, 'pi_number' => $exception['pi_number'],
@@ -147,12 +184,23 @@ class ContainerTrackingService
                 if ($this->queries->orderFullyLoaded($order)) {
                     app(OrderStepService::class)->recordAutomatic($order, 'loading', $by, 'Loaded in '.($container->container_no ?: $shipment->number));
                 }
+                // S7 2.10: the client is told what went in and what did not.
+                if ($clientId = $line->piLine?->proformaInvoice?->client_id) {
+                    app(ClientLoadNotices::class)->tell($container, (int) $clientId, substr($loadedOn, 0, 10), $by);
+                }
 
                 return $load;
             });
         } catch (QueryException $e) {
             if ($e->getCode() !== '23514') {
                 throw $e;
+            }
+            // The S7 rules held by the database (container_loads_s7_guard), said plainly.
+            if (str_contains($e->getMessage(), 'only with management')) {
+                throw ValidationException::withMessages(['supplier_order_line_id' => __('Another client\'s goods go into this container only with management\'s permission and the client\'s agreement.')]);
+            }
+            if (str_contains($e->getMessage(), 'tax-inclusive invoice')) {
+                throw ValidationException::withMessages(['supplier_order_line_id' => __('An order with a tax refund is loaded only once its tax-inclusive invoice is filed on it.')]);
             }
             $figures = $this->queries->lineCartons($line->id);
             throw ValidationException::withMessages(['cartons' => __('Only :available cartons of this line are received and not yet loaded (:received received, :loaded loaded).', [
@@ -164,15 +212,18 @@ class ContainerTrackingService
     }
 
     /** Takes $cartons of $line out of $container: a negative row, never an edit (I2). */
-    public function unload(Container $container, SupplierOrderLine $line, string $cartons, string $unloadedOn, User $by): ContainerLoad
+    public function unload(Container $container, SupplierOrderLine $line, string $cartons, string $unloadedOn, User $by, ?string $reason = null): ContainerLoad
     {
         $cartons = trim($cartons);
         if (! Num::isPositive($cartons)) {
             throw ValidationException::withMessages(['cartons' => __('Enter the number of cartons to unload, more than zero.')]);
         }
+        // S7 section 6: goods come out of a container on board only with a permission and a reason.
+        $closed = app(ClosedRecords::class);
+        $reason = $closed->containerShipped($container) ? $closed->assertMayChangeContainer($by, $reason) : null;
 
         try {
-            return DB::transaction(function () use ($container, $line, $cartons, $unloadedOn, $by) {
+            return $closed->withReason($reason, function () use ($container, $line, $cartons, $unloadedOn, $by, $reason) {
                 $load = ContainerLoad::create([
                     'container_id' => $container->id,
                     'supplier_order_line_id' => $line->id,
@@ -183,11 +234,14 @@ class ContainerTrackingService
                 AuditTrail::record('unloaded', $container, [], [
                     'load_id' => $load->id, 'supplier_order_line_id' => $line->id,
                     'supplier_order' => $line->supplierOrder?->number, 'cartons' => $cartons, 'unloaded_on' => $unloadedOn,
-                ]);
+                ] + ($reason !== null ? ['reason' => $reason] : []));
                 // Goods taken out again: the order is no longer fully loaded.
                 $order = $line->supplierOrder;
                 if ($order && ! $this->queries->orderFullyLoaded($order)) {
                     app(OrderStepService::class)->reopenAutomatic($order, 'loading', $by, 'Unloaded from '.($container->container_no ?: $container->shipment?->number));
+                }
+                if ($clientId = $line->piLine()->first()?->proformaInvoice?->client_id) {
+                    app(ClientLoadNotices::class)->tell($container, (int) $clientId, substr($unloadedOn, 0, 10), $by);
                 }
 
                 return $load;

@@ -3,7 +3,7 @@
 @section('title', __('Shipments'))
 
 @section('content')
-<x-page-header :title="__('Shipments')" :subtitle="__('Bookings with shipping companies: their route, dates, containers and the orders booked on them.')">
+<x-page-header :title="__('Shipments')" :subtitle="__('Bookings with shipping agents: their route, dates, containers and the orders booked on them.')">
     <x-slot:meta>
         <span class="app-pill"><i class="bi bi-truck" aria-hidden="true"></i>{{ trans_choice('{0} No shipments|{1} :count shipment|[2,*] :count shipments', $shipments->total(), ['count' => $shipments->total()]) }}</span>
     </x-slot:meta>
@@ -20,8 +20,8 @@
         <i class="bi bi-search" aria-hidden="true"></i>
         <input type="search" name="search" value="{{ $search }}" class="form-control" placeholder="{{ __('Search by number, booking, B/L or vessel') }}" aria-label="{{ __('Search by number, booking, B/L or vessel') }}">
     </div>
-    <select name="shipping_company_id" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Shipping company') }}">
-        <option value="">{{ __('All shipping companies') }}</option>
+    <select name="shipping_company_id" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Shipping agent') }}">
+        <option value="">{{ __('All shipping agents') }}</option>
         @foreach($companies as $company)
             <option value="{{ $company->id }}" @selected($companyId === $company->id)>{{ $company->name }}</option>
         @endforeach
@@ -63,7 +63,7 @@
                 </tr>
             @empty
                 <tr><td colspan="9" class="p-0">
-                    <x-empty icon="truck" :title="__('No shipments yet.')" :text="__('A shipment is a booking with a shipping company; its containers and orders hang off it.')">
+                    <x-empty icon="truck" :title="__('No shipments yet.')" :text="__('A shipment is a booking with a shipping agent; its containers and orders hang off it.')">
                         @can('containers.edit')
                             <x-slot:action><a href="{{ route('shipments.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ __('New shipment') }}</a></x-slot:action>
                         @endcan

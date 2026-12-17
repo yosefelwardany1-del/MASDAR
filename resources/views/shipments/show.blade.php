@@ -14,7 +14,7 @@
     $companyUrl = $company ? $link('shipping-companies.show', $company) : null;
     $ltr = fn (?string $text) => new HtmlString('<span class="app-ltr">'.e($text ?: '—').'</span>');
     $detailItems = [
-        __('Shipping company') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
+        __('Shipping agent') => $company ? ($companyUrl ? new HtmlString('<a href="'.e($companyUrl).'">'.e($company->name).'</a>') : $company->name) : null,
         __('Shipping mode') => $shipment->mode ? ($modes[$shipment->mode] ?? $shipment->mode) : null,
         __('Booking no.') => $ltr($shipment->booking_no),
         __('B/L no.') => $ltr($shipment->bl_number),
@@ -112,7 +112,7 @@
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead><tr>
-                <th>{{ __('Supplier order') }}</th>
+                <th>{{ __('Order contract') }}</th>
                 @if($seesSuppliers)<th>{{ __('Supplier') }}</th>@endif
                 <th>{{ __('Clients') }}</th><th>{{ __('Booked') }}</th><th><span class="visually-hidden">{{ __('Actions') }}</span></th>
             </tr></thead>
@@ -145,7 +145,7 @@
             <label class="app-fu-foot__title" for="book-order"><i class="bi bi-plus-circle" aria-hidden="true"></i>{{ __('Book an order') }}</label>
             <div class="app-fu-inlineform" style="max-inline-size:40rem">
                 <select id="book-order" name="supplier_order_id" class="form-select" required @disabled($bookable->isEmpty())>
-                    <option value="">{{ $bookable->isEmpty() ? __('No open supplier order to book') : __('Choose…') }}</option>
+                    <option value="">{{ $bookable->isEmpty() ? __('No open order contract to book') : __('Choose…') }}</option>
                     @foreach($bookable as $order)
                         @php $names = ($orderClients[$order->id] ?? collect())->pluck('name')->join($comma); @endphp
                         <option value="{{ $order->id }}">{{ $order->number }}{{ $names ? ' — '.$names : '' }}{{ $seesSuppliers && $order->supplier ? ' ('.$order->supplier->name.')' : '' }}</option>

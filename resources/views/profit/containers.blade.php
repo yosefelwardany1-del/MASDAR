@@ -78,7 +78,7 @@
                 </table>
             </div>
             @if(Decimal::isZero($r['container_cost']))
-                <p class="app-note mx-3 my-2"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>{{ __('No cost yet: post the shipping company\'s bill for this container, or pay its expenses against it.') }}</span></p>
+                <p class="app-note mx-3 my-2"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>{{ __('No cost yet: post the shipping agent\'s bill for this container, or pay its expenses against it.') }}</span></p>
             @endif
         @endif
     </x-section>

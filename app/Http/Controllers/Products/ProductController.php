@@ -7,12 +7,16 @@ use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Product;
+use App\Models\ServiceRequest;
+use App\Services\Compliance\CertificateQueries;
 use App\Services\Media\ImageStore;
 use App\Services\Products\ProductService;
 use App\Support\Access\Visibility;
+use App\Support\SameName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The Products screen (spec §3.2): the catalog with each item's photo and carton spec. The
@@ -62,6 +66,7 @@ class ProductController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->warnIfSameName($request, (string) $request->input('name'), null);
         $product = $this->products->create($this->validated($request), $request->user(), $request->file('photo'));
 
         return redirect()->route('products.show', $product)->with('success', __(':code created.', ['code' => $product->code]));
@@ -71,11 +76,26 @@ class ProductController extends Controller
     {
         $canSeeSupplier = Visibility::canSeeSupplierPrices($request->user());
 
+        // S7 (spec §5.10): the item's certificates, newest first, each with where it stands; the
+        // factory a certificate is for is a supplier identity, named only to who may see suppliers.
+        $certificates = $product->certificates()->with($canSeeSupplier ? ['supplier', 'attachments', 'creator'] : ['attachments', 'creator'])->get();
+        $queries = app(CertificateQueries::class);
+        $current = $certificates->whereNull('voided_at')->groupBy(fn ($c) => (string) $c->supplier_id)
+            ->map(fn ($group) => $group->first()->id)->values()->all();
+
         return view('products.show', [
-            'product' => $canSeeSupplier ? $product->load('supplier') : $product,
+            'product' => $canSeeSupplier ? $product->load(['supplier', 'attachments']) : $product->load('attachments'),
             'canSeeSupplier' => $canSeeSupplier,
             'units' => $this->lookupNames('unit'),
             'currencies' => $this->lookupNames('currency'),
+            'certificates' => $certificates,
+            'currentIds' => $current,
+            'certificateState' => fn ($c) => $c->voided_at ? 'voided' : (! in_array($c->id, $current, true) ? 'replaced' : $queries->stateFor($product->id, $c->supplier_id)['state']),
+            'suppliers' => $canSeeSupplier ? $this->suppliers($product->supplier_id) : collect(),
+            // S7 2.4: the PCs and designs asked for this item.
+            'requests' => ServiceRequest::query()->where('product_id', $product->id)->with(['product', 'party', 'assignee', 'creator'])->latest('id')->get(),
+            'mayRequest' => $mayRequest = ServiceRequestController::mayRequest($request->user()),
+            'recipients' => $mayRequest ? ServiceRequestController::recipients($request->user()) : collect(),
         ]);
     }
 
@@ -86,9 +106,23 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): RedirectResponse
     {
+        $this->warnIfSameName($request, (string) $request->input('name', $product->name), $product);
         $this->products->update($product, $this->validated($request), $request->file('photo'));
 
         return redirect()->route('products.show', $product)->with('success', __(':code saved.', ['code' => $product->code]));
+    }
+
+    /** B23: a product of the same name (case and spacing aside) is said first; "Save anyway" saves it. */
+    private function warnIfSameName(Request $request, string $name, ?Product $self): void
+    {
+        if ($request->boolean('save_anyway') || trim($name) === '') {
+            return;
+        }
+        $same = SameName::scope(Product::query(), $name)->when($self, fn ($q) => $q->whereKeyNot($self->id))->first();
+        if ($same) {
+            session()->flash('same_name', ['url' => route('products.show', $same), 'label' => $same->code.' — '.$same->name]);
+            throw ValidationException::withMessages(['name' => __(':name already exists (:code). Open it, or tick "Save anyway" to add another.', ['name' => $same->name, 'code' => $same->code])]);
+        }
     }
 
     public function deactivate(Product $product): RedirectResponse
@@ -158,9 +192,16 @@ class ProductController extends Controller
             'kg_per_carton' => $amount,
             'sale_price' => $amount,
             'sale_currency' => ['nullable', 'string', 'size:3', $lookup('currency'), 'required_with:sale_price'],
-            'hs_code' => ['nullable', 'string', 'max:30'],
+            // B28: an HS code is 4 to 10 digits; dots may group them (6912.00).
+            'hs_code' => ['nullable', 'string', 'max:30', 'regex:/^(?=(?:\D*\d){4,10}\D*$)\d+(\.\d+)*$/'],
             'photo' => array_map(fn ($rule) => $rule === 'required' ? 'nullable' : $rule, ImageStore::rules()),
             'active' => ['boolean'],
+            // S7 (spec §5.10): what the item needs.
+            'needs_pc' => ['boolean'],
+            'sample_before' => ['boolean'],
+            'sample_after' => ['boolean'],
+            'needs_design' => ['boolean'],
+            'needs_marks' => ['boolean'],
         ];
         if ($canSeeSupplier) {
             $rules += [
@@ -170,9 +211,12 @@ class ProductController extends Controller
             ];
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, ['hs_code.regex' => __('An HS code is 4 to 10 digits; dots may group them, e.g. 6912.00.')]);
         unset($data['photo']);
         $data['active'] = $request->boolean('active');
+        foreach (array_keys(Product::REQUIREMENTS) as $field) {
+            $data[$field] = $request->boolean($field);
+        }
         foreach ($data as $key => $value) {
             if ($value === '') {
                 $data[$key] = null;

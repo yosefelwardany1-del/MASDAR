@@ -3,16 +3,23 @@
 namespace App\Http\Controllers\ProformaInvoices;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Products\ServiceRequestController;
 use App\Models\BusinessSetting;
 use App\Models\Lookup;
 use App\Models\Party;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProformaInvoice;
+use App\Models\ServiceRequest;
 use App\Models\Setting;
 use App\Services\Claims\NoteQueries;
+use App\Services\Compliance\CertificateQueries;
+use App\Services\Orders\OrderStatus;
 use App\Services\ProformaInvoices\PiAmounts;
+use App\Services\ProformaInvoices\PiGates;
 use App\Services\ProformaInvoices\ProformaInvoiceService;
+use App\Services\SupplierOrders\SupplierOrderService;
+use App\Services\Timeline\Timeline;
 use App\Support\Access\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -94,6 +101,7 @@ class ProformaInvoiceController extends Controller
             'pendingRevision' => $revisions->firstWhere('status', 'draft'),
             'paid' => $paid,
             'depositRequired' => PiAmounts::depositRequired($totals->amount, (string) $pi->deposit_percent),
+            'depositMet' => bccomp($paid, PiAmounts::round(PiAmounts::depositRequired($totals->amount, (string) $pi->deposit_percent), 2), 4) >= 0,
             'credited' => $credited,
             'outstanding' => PiAmounts::subtract(PiAmounts::subtract($totals->amount, $paid), $credited),
             'payments' => $user->can('payments.view')
@@ -103,11 +111,26 @@ class ProformaInvoiceController extends Controller
             'canEdit' => $canEdit,
             'mayIssue' => $this->service->mayIssue($user),
             'seeSuppliers' => $seeSuppliers,
+            // B01: the way into purchase orders — a PI that can be ordered with lines on no order yet.
+            'makeOrders' => $seeSuppliers && $user->can('supplier_orders.edit') && SupplierOrderService::isOrderable($pi)
+                && app(SupplierOrderService::class)->unassignedLines($pi)->isNotEmpty(),
             'lineForms' => $lineForms,
+            // S5 1.10: the order's path, once the PI is out of draft and alive.
+            // S7 section 4: the order's file in time order, from its first draft (not for a draft).
+            'timeline' => $pi->status === 'draft' && $pi->revision === 1 ? null : app(Timeline::class)->forPi($pi, $user),
+            'orderStatus' => $pi->is_current && in_array($pi->status, ['issued', 'accepted', 'confirmed'], true) ? app(OrderStatus::class)->for($pi, $user) : null,
             'products' => $lineForms ? Product::query()->where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit']) : collect(),
             'suppliers' => $lineForms && $seeSuppliers ? Party::query()->suppliers()->where('active', true)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
             'units' => Lookup::options('unit'),
             'currencies' => Lookup::options('currency'),
+            // S7 2.3–2.4: each line's PC, the confirmation's checks, and the requests to agents and designers.
+            'pcStates' => $pi->lines->filter(fn ($l) => $l->needs_pc && $l->product_id)
+                ->mapWithKeys(fn ($l) => [$l->id => app(CertificateQueries::class)->stateFor($l->product_id, $l->supplier_id)]),
+            'confirmGate' => $canEdit && in_array($pi->status, ['issued', 'accepted'], true) ? app(PiGates::class)->confirm($pi) : null,
+            'requests' => ServiceRequest::query()->whereIn('proforma_invoice_id', $revisions->pluck('id'))
+                ->with(['product', 'party', 'assignee', 'creator'])->latest('id')->get(),
+            'mayRequest' => $mayRequest = ServiceRequestController::mayRequest($user),
+            'recipients' => $mayRequest ? ServiceRequestController::recipients($user) : collect(),
         ]);
     }
 
@@ -167,7 +190,12 @@ class ProformaInvoiceController extends Controller
             'po_date' => ['nullable', 'date'],
             'currency' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('currency')))],
             'deposit_percent' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            // S5 1.3: EXW, FOB, CIF … and the place the term names.
+            'pi_type' => ['nullable', 'string', Rule::in(array_keys(Lookup::options('pi_type')))],
+            'pi_type_place' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            // S7 2.4: the order has an export tax refund.
+            'tax_refund' => ['boolean'],
         ], [
             'client_id.exists' => __('Pick one of your active clients.'),
         ]);

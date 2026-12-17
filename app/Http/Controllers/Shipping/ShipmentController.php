@@ -96,6 +96,7 @@ class ShipmentController extends Controller
             'statuses' => $this->queries->names('container_status'),
             'types' => $this->queries->names('container_type'),
             'typeOptions' => Lookup::options('container_type'),
+            'clientChoices' => ContainerController::clientChoices($request->user()),
             'modes' => $this->queries->names('shipping_mode'),
             'ports' => $this->queries->names('port'),
             'arrivedSort' => $this->queries->arrivedSort(),
@@ -121,8 +122,15 @@ class ShipmentController extends Controller
         $data = $request->validate(['supplier_order_id' => 'required|integer|exists:supplier_orders,id']);
         $order = SupplierOrder::findOrFail($data['supplier_order_id']);
         $this->service->bookOrder($shipment, $order, $request->user());
+        $message = __(':order booked on :shipment.', ['order' => $order->number, 'shipment' => $shipment->number]);
 
-        return redirect()->route('shipments.show', $shipment)->with('success', __(':order booked on :shipment.', ['order' => $order->number, 'shipment' => $shipment->number]));
+        // S7 2.9: booked from a container's nearby suggestions, back to that container's plan.
+        $container = $shipment->containers()->find((int) $request->input('container_id'));
+        if ($container !== null) {
+            return redirect()->to(route('containers.show', $container).'#plan')->with('success', $message);
+        }
+
+        return redirect()->route('shipments.show', $shipment)->with('success', $message);
     }
 
     public function unbookOrder(Request $request, Shipment $shipment, SupplierOrder $supplierOrder)
